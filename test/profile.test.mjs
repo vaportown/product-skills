@@ -102,7 +102,7 @@ test('profile checks refuse a symlinked README or profile directory', async () =
   } finally { await rm(root, { recursive: true, force: true }); await rm(outside, { recursive: true, force: true }); }
 });
 test('profile writes require the exact public repository, owner and current default main', async () => {
-  for (const [repository, id, owner] of [['hraness/.github', 1342874802, 307125679], ['0thernet/0thernet', 1342874174, 894119]]) {
+  for (const [repository, id, owner] of [['hraness/.github', 1342874802, 307125679], ['vaportown/.github', 1342874802, 307125679], ['0thernet/0thernet', 1342874174, 894119], ['hraness/0thernet', 1342874174, 894119]]) {
     const env = { GITHUB_REPOSITORY: repository, GH_TOKEN: 'synthetic-app-token' };
     const metadata = { id, full_name: repository, owner: { id: owner }, private: false, default_branch: 'main' };
     const read = async (path) => { assert.equal(path, `repos/${repository}`); return metadata; };
