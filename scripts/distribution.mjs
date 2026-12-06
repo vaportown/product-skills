@@ -4,10 +4,8 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { raycastFileMode, raycastPath, renderRaycast } from './raycast.mjs';
 import { agentInstallInstructions, fetchListingIcon, listingIconBytes, listingIconPath, listingInterface, validateListingPNG } from './listing.mjs';
 import { CLAUDE_DIRECTORY_ROOT, claudeDirectoryFiles } from './claude-directory.mjs';
-import { renderSpongeSupport, spongeClaudeServer, spongePortableServer } from './sponge.mjs';
 import { MCPB_PRODUCTS, MCPB_ROOT, mcpbFile, mcpbPath, renderMcpb } from './mcpb.mjs';
 import { SUBMISSIONS_INDEX, checkSubmissionHistory, readGovernedSubmissions, readSubmissions, renderSubmissions } from './submissions.mjs';
 import { DIRECTORY_FILE, DIRECTORY_IDS, initialDirectoryObservations, mergePendingDirectoryObservations, observeDirectories, readDirectoryObservations, readDirectorySources, sourceSkillIdentity, validateDirectoryObservations } from './skills-sh-observer.mjs';
@@ -15,7 +13,7 @@ import { DIRECTORY_FILE, DIRECTORY_IDS, initialDirectoryObservations, mergePendi
 // Each product's id and origin guard where its links and packages point. Its name, like its
 // line and icon, is the product's own: read it from the portfolio (or the product's bundle),
 // never from a copy here, so a renamed product needs no change in this repository.
-export const PRODUCTS = Object.freeze({ oh: { url: 'https://ohputer.com' }, yaptake: { url: 'https://yaptake.com' }, textmock: { url: 'https://textmock.com' }, sponge: { url: 'https://sponge.computer' } });
+export const PRODUCTS = Object.freeze({ oh: { url: 'https://ohputer.com' }, yaptake: { url: 'https://yaptake.com' }, textmock: { url: 'https://textmock.com' } });
 // A product's earlier origin. It redirects most paths to the same path on the product's url,
 // but the files older records name there, such as the release record, appcast, archives and
 // integration bundle, answer directly.
@@ -39,11 +37,11 @@ export const LISTING_LINKS = Object.freeze({
   oh: { privacyPolicyUrl: 'https://ohputer.com/privacy', supportUrl: 'https://ohputer.com/support', termsOfServiceUrl: 'https://ohputer.com/terms' },
   yaptake: { privacyPolicyUrl: 'https://yaptake.com/privacy', supportUrl: 'https://yaptake.com/support', termsOfServiceUrl: 'https://yaptake.com/terms' },
   textmock: { privacyPolicyUrl: 'https://textmock.com/privacy', termsOfServiceUrl: 'https://textmock.com/terms' },
-  sponge: { privacyPolicyUrl: 'https://sponge.computer/privacy', supportUrl: 'https://sponge.computer/support' },
 });
-export const MCP_REGISTRY = Object.freeze({ origin: 'https://registry.modelcontextprotocol.io', name: 'io.github.hraness/sponge', product: 'sponge' });
-// Sponge's entry is published from its npm release; Yaptake's from this repository's MCP bundle release.
-export const MCP_REGISTRY_SERVERS = Object.freeze({ sponge: MCP_REGISTRY.name, yaptake: 'io.github.hraness/yaptake' });
+export const MCP_REGISTRY = Object.freeze({ origin: 'https://registry.modelcontextprotocol.io', name: 'io.github.hraness/yaptake', product: 'yaptake' });
+export const MCP_REGISTRY_SERVERS = Object.freeze({ yaptake: MCP_REGISTRY.name });
+const ARCHIVED_PUBLICATIONS = Object.freeze({ dawn: Object.freeze(['github']), sponge: Object.freeze(['github', 'mcp-registry', 'clawhub']) });
+const ARCHIVED_MCP_REGISTRY_SERVERS = Object.freeze({ sponge: 'io.github.hraness/sponge' });
 export const HOMEBREW_TAP = Object.freeze({ repository: 'hraness/homebrew-tap', repositoryId: 1382935233, ownerId: 307125679, product: 'yaptake', cask: 'Casks/yaptake.rb', catalog: 'catalog/yaptake.json', cursor: 'catalog/homebrew-observation.json' });
 export const HOMEBREW_PACKAGES = Object.freeze({
   yaptake: { file: HOMEBREW_TAP.cask, catalog: HOMEBREW_TAP.catalog, checks: ['Yaptake cask'] },
@@ -139,17 +137,14 @@ export function validateBundle(input, id) {
   const guide = publicUrl(m.product.agentGuideUrl, [m.product.url]); need(guide.pathname.startsWith('/docs/') && !guide.hash, 'A public product agent guide is required');
   const r = m.runtime; keys(r, ['command', 'version', 'install'], ['node', 'bun', 'build', 'platform', 'versionScope', 'helper']);
   need(r.command === (id === 'textmock' ? 'textmock-link' : id === 'oh' ? 'oh-router' : id), 'Runtime command mismatch'); version(r.version);
-  if (r.install.type === 'npm') {
-    keys(r.install, ['type', 'package', 'version']); need(id === 'sponge' && r.install.package === '@hraness/sponge' && r.install.version === r.version && r.build === undefined && r.platform === undefined && r.bun === undefined && r.versionScope === undefined && r.helper === undefined, 'npm runtime mismatch');
-    need(typeof r.node === 'string' && /^>=\d+\.\d+\.\d+$/.test(r.node), 'Exact minimum Node version is required');
-  } else if (r.install.type === 'app') {
+  if (r.install.type === 'app') {
     keys(r.install, ['type', 'url']); need(['yaptake', 'oh'].includes(id) && r.install.url === m.product.url && r.node === undefined && r.bun === undefined && r.versionScope === undefined && r.helper === undefined && typeof r.build === 'string' && /^[1-9]\d{0,8}$/.test(r.build), 'App runtime mismatch');
     keys(r.platform, ['os', 'architecture', 'minimumVersion']); need(r.platform.os === 'macos' && r.platform.architecture === 'arm64' && /^\d+\.\d+(?:\.\d+)?$/.test(r.platform.minimumVersion), 'Unsupported app platform');
   } else if (r.install.type === 'web') {
     keys(r.install, ['type', 'url']); keys(r.helper, ['path', 'node']);
     need(id === 'textmock' && r.install.url === PRODUCTS.textmock.url && r.versionScope === 'helper' && r.helper.path === TEXTMOCK_HELPER && r.helper.node === '>=24.0.0' && r.node === undefined && r.bun === undefined && r.build === undefined && r.platform === undefined, 'Web helper mismatch');
   } else throw new Error('Unsupported runtime install type');
-  if (m.mcp !== undefined) { keys(m.mcp, ['command', 'args']); need(['sponge', 'yaptake'].includes(id) && m.mcp.command === id && Array.isArray(m.mcp.args) && m.mcp.args.length === 1 && m.mcp.args[0] === 'mcp', 'MCP command mismatch'); }
+  if (m.mcp !== undefined) { keys(m.mcp, ['command', 'args']); need(id === 'yaptake' && m.mcp.command === id && Array.isArray(m.mcp.args) && m.mcp.args.length === 1 && m.mcp.args[0] === 'mcp', 'MCP command mismatch'); }
   const skillPath = `skills/${id}/SKILL.md`;
   keys(bundle.files, [skillPath, 'LICENSE', 'README.md', ...(id === 'textmock' ? [TEXTMOCK_HELPER] : [])]);
   if (id === 'textmock') need(Buffer.byteLength(bundle.files[TEXTMOCK_HELPER]) <= 16384, 'Textmock helper exceeds 16 KiB');
@@ -203,14 +198,6 @@ export async function qualify(bundle, { fetchImpl = fetch } = {}) {
   // Guide availability is checked only when the source bundle changes. A guide named on a
   // legacy origin is read at the same path on the current one; redirects stay refused.
   const guide = await download(canonicalUrl(product.id, product.agentGuideUrl), { fetchImpl, limit: 512000 }); need(guide.body.includes(product.name), 'Product guide is unavailable');
-  if (runtime.install.type === 'npm') {
-    const result = await download(`https://registry.npmjs.org/${encodeURIComponent(runtime.install.package)}/${runtime.version}`, { fetchImpl, limit: 262144 });
-    const metadata = JSON.parse(result.body);
-    need(metadata.name === runtime.install.package && metadata.version === runtime.version && typeof metadata.dist?.integrity === 'string' && /^sha512-[A-Za-z0-9+/=]+$/.test(metadata.dist.integrity) && metadata.bin && (typeof metadata.bin === 'string' || typeof metadata.bin[runtime.command] === 'string'), 'Exact npm release is unavailable or mismatched');
-    const node = /^>=(\d+)\.(\d+)(?:\.(\d+))?$/.exec(metadata.engines?.node ?? ''); need(node && `>=${node[1]}.${node[2]}.${node[3] ?? '0'}` === runtime.node, 'npm engine requirement differs from the skill');
-    publicUrl(metadata.dist.tarball, ['https://registry.npmjs.org']);
-    return { type: 'npm', package: metadata.name, version: metadata.version, integrity: metadata.dist.integrity };
-  }
   if (runtime.install.type === 'web') {
     const helper = await download(`${origin}/integrations/textmock-link.mjs`, { fetchImpl, limit: 16384 });
     need(helper.body === bundle.files[TEXTMOCK_HELPER], 'Public Textmock helper differs from the selected file');
@@ -231,8 +218,7 @@ function stateCheck(state) {
     need(entry.presentationHash === undefined || /^[a-f0-9]{64}$/.test(entry.presentationHash), 'Invalid product presentation identity');
     if (entry.listingIcon !== undefined) listingIconBytes(entry.listingIcon, id);
     version(entry.runtimeVersion); const q = entry.qualification;
-    if (q?.type === 'npm') { keys(q, ['type', 'package', 'version', 'integrity']); need(q.package === `@hraness/${id}` && q.version === entry.runtimeVersion && entry.runtimeBuild === null && /^sha512-[A-Za-z0-9+/=]+$/.test(q.integrity), 'Invalid npm qualification'); }
-    else if (q?.type === 'app') { keys(q, ['type', 'sha256', 'metadataHash', 'feedHash']); need(['yaptake', 'oh'].includes(id) && entry.runtimeBuild !== null && ['sha256', 'metadataHash', 'feedHash'].every((key) => /^[a-f0-9]{64}$/.test(q[key])), 'Invalid app qualification'); }
+    if (q?.type === 'app') { keys(q, ['type', 'sha256', 'metadataHash', 'feedHash']); need(['yaptake', 'oh'].includes(id) && entry.runtimeBuild !== null && ['sha256', 'metadataHash', 'feedHash'].every((key) => /^[a-f0-9]{64}$/.test(q[key])), 'Invalid app qualification'); }
     else if (q?.type === 'web') { keys(q, ['type', 'version', 'helperHash', 'node']); need(id === 'textmock' && entry.runtimeBuild === null && q.version === entry.runtimeVersion && /^[a-f0-9]{64}$/.test(q.helperHash) && q.node === '>=24.0.0', 'Invalid web helper qualification'); }
     else throw new Error('Unsupported runtime qualification');
   }
@@ -279,25 +265,19 @@ export function render(state, bundles, portfolio, ledger = { schemaVersion: 1, p
     if (e.listingIcon) output[`${base}/assets/icon.png`] = listingIconBytes(e.listingIcon, id);
     for (const [path, value] of Object.entries(bundle.files)) if (path.startsWith(`skills/${id}/`)) output[path] = value;
     if (id === 'textmock') for (const prefix of ['', `${base}/`]) output[`${prefix}skills/textmock/scripts/textmock-link.mjs`] = bundle.files[TEXTMOCK_HELPER];
-    if (id === 'sponge') {
-      for (const [path, value] of Object.entries(renderSpongeSupport(m))) output[`${base}/${path}`] = value;
-      for (const [path, value] of Object.entries(renderRaycast(m, '../../README.md'))) output[base + '/adapters/raycast/' + path] = value;
-      for (const [path, value] of Object.entries(renderRaycast(m, '../../plugins/sponge/README.md'))) output['adapters/raycast/' + path] = value;
-    }
     // Generated metadata links the product's current origin; the bundled files stay as the product wrote them.
     const common = { name: id, version, description: m.product.description, author: { name: 'Hraness', url: 'https://hraness.com' }, homepage: canonicalUrl(id, m.product.agentGuideUrl), repository: REPOSITORY, license: 'MIT' };
     const oa = { requires_local_executor: true, interface: { ...listingInterface(m, portfolio.projects.find((p) => p.id === id), Boolean(e.listingIcon)), websiteURL: PRODUCTS[id].url } };
     output[`${base}/plugin.json`] = json({ $schema: PLUGIN_SCHEMA, ...common, extensions: { 'com.openai': oa } });
-    output[`${base}/.codex-plugin/plugin.json`] = json({ ...common, skills: './skills/', ...oa, ...(m.mcp ? { mcpServers: id === 'sponge' ? './mcp.codex.json' : './.mcp.json' } : {}) });
+    output[`${base}/.codex-plugin/plugin.json`] = json({ ...common, skills: './skills/', ...oa, ...(m.mcp ? { mcpServers: './.mcp.json' } : {}) });
     output[`${base}/.claude-plugin/plugin.json`] = json({ ...common, displayName: m.product.name, ...LISTING_LINKS[id], skills: './skills/', ...(e.listingIcon ? { icon: './assets/icon.png' } : {}) });
     const directoryCopy = claudeDirectoryFiles(id, bundle.files, { manifest: output[`${base}/.claude-plugin/plugin.json`], icon: e.listingIcon ? output[`${base}/assets/icon.png`] : null });
     if (directoryCopy) for (const [path, value] of Object.entries(directoryCopy)) output[`${CLAUDE_DIRECTORY_ROOT}/${id}/${path}`] = value;
     output[`${base}/.cursor-plugin/plugin.json`] = json({ ...common, skills: './skills/', ...(e.listingIcon ? { logo: './assets/icon.png' } : {}), ...(m.mcp ? { mcpServers: './.mcp.json' } : {}) });
     if (m.mcp) {
-      const servers = { [id]: id === 'sponge' ? spongePortableServer() : { type: 'stdio', command: m.mcp.command, args: m.mcp.args } };
+      const servers = { [id]: { type: 'stdio', command: m.mcp.command, args: m.mcp.args } };
       output[`${base}/mcp.json`] = json({ $schema: MCP_SCHEMA, mcpServers: servers });
-      output[`${base}/.mcp.json`] = json({ mcpServers: id === 'sponge' ? { sponge: spongeClaudeServer() } : servers });
-      if (id === 'sponge') output[`${base}/mcp.codex.json`] = json({ mcpServers: servers });
+      output[`${base}/.mcp.json`] = json({ mcpServers: servers });
       if (MCPB_PRODUCTS.includes(id)) for (const [path, value] of Object.entries(renderMcpb(m, { version, icon: e.listingIcon ? listingIconBytes(e.listingIcon, id) : null, license: bundle.files.LICENSE, links: LISTING_LINKS[id], author: common.author, repository: REPOSITORY }))) output[`${MCPB_ROOT}/${id}/${path}`] = value;
     }
     output[`${base}/runtime.json`] = json(m.runtime);
@@ -315,7 +295,7 @@ export function render(state, bundles, portfolio, ledger = { schemaVersion: 1, p
     const source = DIRECTORY_IDS.includes(id) ? sourceSkillIdentity(id, skillFiles) : null; const observation = source ? directories.observations.find((row) => row.product === id) : null;
     return [id, { version, contentHash: state.products[id].contentHash, artifactHash, github: published('github') ? 'published' : 'release_required', skillsSh: source && observation?.sourceSkillHash === source.sourceSkillHash ? 'listed' : 'listing_verification_required', skillsShFirstVerifiedAt: observation?.firstVerifiedAt ?? null, chatgpt: published('chatgpt') ? 'published' : bundles[id].manifest.mcp ? 'eligibility_and_review_required' : 'review_required', claude: published('claude') ? 'published' : 'review_required', cursor: published('cursor') ? 'published' : 'review_required' }];
   })) });
-  output['README.md'] = `# Hraness product skills\n\nSkills for working with [Hraness](https://hraness.com) products from a coding agent. Each package explains its workflow, setup and first task.\n\n${ids.length ? '## Product packages\n\n' + ids.map((id) => `- [${names[id]}](plugins/${id}/README.md): ${portfolio.projects.find((p) => p.id === id).short}`).join('\n') + '\n\nRead the product package for its app, command and access requirements.\n\n```sh\nnpx skills add hraness/product-skills\n```\n\nChoose the product skill during installation, then follow its setup and first task. ' : 'Product packages are being prepared. ' }${ids.includes('sponge') ? `Use ${names.sponge}'s [Raycast commands](adapters/raycast/README.md) to queue URLs and search saved text.\n\n` : ''}A package available here may still be awaiting directory review or host testing. See [package status](catalog/store-status.json), [skills.sh listing observations](docs/DIRECTORY_OBSERVATIONS.md) and [verified publications](publication-ledger.json).\n\n## Product pages\n\n${portfolio.projects.filter((p) => Object.hasOwn(PRODUCTS, p.id)).map((p) => `- [${p.name}](${PRODUCTS[p.id].url}): ${p.short}`).join('\n')}\n\n## Check a package\n\nUse Node.js 24. Run \`npm run check\` to validate sources, generated copies and package metadata. \`npm run package\` writes deterministic plugin ZIPs and \`SHA256SUMS\` under \`dist/\`. The package license covers these skills and integration files; product applications have their own terms.\n\n[Maintain packages](docs/MAINTAINING.md) · [Prepare a directory submission](docs/DIRECTORY_SUBMISSIONS.md) · [Submission index](docs/SUBMISSIONS.md) · [MIT license](LICENSE)\n`;
+  output['README.md'] = `# Hraness product skills\n\nSkills for working with [Hraness](https://hraness.com) products from a coding agent. Each package explains its workflow, setup and first task.\n\n${ids.length ? '## Product packages\n\n' + ids.map((id) => `- [${names[id]}](plugins/${id}/README.md): ${portfolio.projects.find((p) => p.id === id).short}`).join('\n') + '\n\nRead the product package for its app, command and access requirements.\n\n```sh\nnpx skills add hraness/product-skills\n```\n\nChoose the product skill during installation, then follow its setup and first task.\n\n' : 'Product packages are being prepared. '}A package available here may still be awaiting directory review or host testing. See [package status](catalog/store-status.json), [skills.sh listing observations](docs/DIRECTORY_OBSERVATIONS.md) and [verified publications](publication-ledger.json).\n\n## Product pages\n\n${portfolio.projects.filter((p) => Object.hasOwn(PRODUCTS, p.id)).map((p) => `- [${p.name}](${PRODUCTS[p.id].url}): ${p.short}`).join('\n')}\n\n## Check a package\n\nUse Node.js 24. Run \`npm run check\` to validate sources, generated copies and package metadata. \`npm run package\` writes deterministic plugin ZIPs and \`SHA256SUMS\` under \`dist/\`. The package license covers these skills and integration files; product applications have their own terms.\n\n[Maintain packages](docs/MAINTAINING.md) · [Prepare a directory submission](docs/DIRECTORY_SUBMISSIONS.md) · [Submission index](docs/SUBMISSIONS.md) · [MIT license](LICENSE)\n`;
   if (submissions) output[SUBMISSIONS_INDEX] = renderSubmissions(submissions, { ledger, directories, names, stores: JSON.parse(output['catalog/store-status.json']).products });
   return output;
 }
@@ -339,7 +319,7 @@ export function checkPackageFingerprints(state, bundles, portfolio, options = {}
   for (const [id, entry] of Object.entries(state.products)) need(entry.packageFingerprint === renderedPackageFingerprint(id, entry, bundles[id], portfolio, options), 'Reconcile changed rendered packages before checking or packaging');
 }
 export async function checkRendered(root, output) {
-  for (const [path, expected] of Object.entries(output)) { const target = join(root, path); const info = await lstat(target); need(info.isFile() && !info.isSymbolicLink() && Boolean(info.mode & 0o111) === (raycastFileMode(path) === '100755'), 'Generated file type or executable mode differs'); need((await readFile(target)).equals(Buffer.isBuffer(expected) ? expected : Buffer.from(expected)), `Generated file is stale: ${path}`); }
+  for (const [path, expected] of Object.entries(output)) { const target = join(root, path); const info = await lstat(target); need(info.isFile() && !info.isSymbolicLink() && !(info.mode & 0o111), 'Generated file type or executable mode differs'); need((await readFile(target)).equals(Buffer.isBuffer(expected) ? expected : Buffer.from(expected)), `Generated file is stale: ${path}`); }
   for (const path of [...await tree(root, 'plugins'), ...await tree(root, 'skills'), ...await tree(root, 'adapters'), ...await tree(root, CLAUDE_DIRECTORY_ROOT), ...await tree(root, MCPB_ROOT)]) need(Object.hasOwn(output, path), `Unexpected package file: ${path}`);
 }
 async function safeTarget(root, path) {
@@ -349,8 +329,8 @@ async function safeTarget(root, path) {
   return target;
 }
 export async function writeRendered(root, output, previous = {}) {
-  for (const path of Object.keys(previous)) if (!Object.hasOwn(output, path)) { need(path.startsWith('plugins/') || path.startsWith('skills/') || path.startsWith(`${CLAUDE_DIRECTORY_ROOT}/`) || raycastPath(path) || mcpbPath(path), 'Refusing to remove a non-package file'); await rm(await safeTarget(root, path)); }
-  for (const [path, value] of Object.entries(output)) { need(typeof value === 'string' || Buffer.isBuffer(value) && listingIconPath(path), 'Only selected listing icons may contain binary data'); if (Buffer.isBuffer(value)) validateListingPNG(value); const target = await safeTarget(root, path); const temp = `${target}.new-${process.pid}`; await writeFile(temp, value, { flag: 'wx', mode: raycastFileMode(path) === '100755' ? 0o755 : 0o644 }); await rename(temp, target); }
+  for (const path of Object.keys(previous)) if (!Object.hasOwn(output, path)) { need(path.startsWith('plugins/') || path.startsWith('skills/') || path.startsWith(`${CLAUDE_DIRECTORY_ROOT}/`) || mcpbPath(path), 'Refusing to remove a non-package file'); await rm(await safeTarget(root, path)); }
+  for (const [path, value] of Object.entries(output)) { need(typeof value === 'string' || Buffer.isBuffer(value) && listingIconPath(path), 'Only selected listing icons may contain binary data'); if (Buffer.isBuffer(value)) validateListingPNG(value); const target = await safeTarget(root, path); const temp = `${target}.new-${process.pid}`; await writeFile(temp, value, { flag: 'wx', mode: 0o644 }); await rename(temp, target); }
 }
 function crc32(buffer) { let crc = 0xffffffff; for (const value of buffer) { crc ^= value; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1)); } return (crc ^ 0xffffffff) >>> 0; }
 export function zip(files) {
@@ -361,7 +341,7 @@ export function zip(files) {
     const name = Buffer.from(path); const bytes = Buffer.from(files[path]); const crc = crc32(bytes);
     const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x800, 6); h.writeUInt16LE(33, 12); h.writeUInt32LE(crc, 14); h.writeUInt32LE(bytes.length, 18); h.writeUInt32LE(bytes.length, 22); h.writeUInt16LE(name.length, 26);
     local.push(h, name, bytes);
-    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50); c.writeUInt16LE(raycastFileMode(path) === '100755' ? 0x0314 : 20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x800, 8); c.writeUInt16LE(33, 14); c.writeUInt32LE(crc, 16); c.writeUInt32LE(bytes.length, 20); c.writeUInt32LE(bytes.length, 24); c.writeUInt16LE(name.length, 28); if (raycastFileMode(path) === '100755') c.writeUInt32LE((0o100755 * 65536) >>> 0, 38); c.writeUInt32LE(offset, 42); central.push(c, name); offset += h.length + name.length + bytes.length;
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x800, 8); c.writeUInt16LE(33, 14); c.writeUInt32LE(crc, 16); c.writeUInt32LE(bytes.length, 20); c.writeUInt32LE(bytes.length, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(offset, 42); central.push(c, name); offset += h.length + name.length + bytes.length;
   }
   const directory = Buffer.concat(central); const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50); end.writeUInt16LE(central.length / 2, 8); end.writeUInt16LE(central.length / 2, 10); end.writeUInt32LE(directory.length, 12); end.writeUInt32LE(offset, 16);
   return Buffer.concat([...local, directory, end]);
@@ -431,29 +411,34 @@ export function validateLedger(ledger) {
   keys(ledger, ['schemaVersion', 'publications']); need(ledger.schemaVersion === 1 && Array.isArray(ledger.publications), 'Invalid publication ledger'); const seen = new Set();
   for (const p of ledger.publications) {
     keys(p, ['id', 'product', 'channel', 'publishedAt', 'url', 'version', 'contentHash']);
-    const knownProduct = Object.hasOwn(PRODUCTS, p.product) || (p.product === 'dawn' && p.channel === 'github') || (p.channel === 'homebrew' && Object.hasOwn(HOMEBREW_PACKAGES, p.product));
+    const knownProduct = Object.hasOwn(PRODUCTS, p.product) || ARCHIVED_PUBLICATIONS[p.product]?.includes(p.channel) || (p.channel === 'homebrew' && Object.hasOwn(HOMEBREW_PACKAGES, p.product));
     need(/^[a-z0-9][a-z0-9-]{0,63}$/.test(p.id) && !seen.has(p.id) && knownProduct && ['github', 'skills-sh', 'chatgpt', 'claude', 'cursor', 'homebrew', 'raycast', 'mcp-registry', 'clawhub'].includes(p.channel) && /^[a-f0-9]{64}$/.test(p.contentHash), 'Invalid publication identity');
     need(typeof p.publishedAt === 'string' && new Date(p.publishedAt).toISOString() === p.publishedAt, 'An actual ISO publication timestamp is required'); version(p.version);
-    if (p.channel === 'mcp-registry') need(Object.hasOwn(MCP_REGISTRY_SERVERS, p.product) && p.id === mcpRegistryPublicationId(p.version, p.product) && p.url === mcpRegistryPublicationUrl(p.version, p.product), 'MCP Registry publication identity or address differs');
+    if (p.channel === 'mcp-registry') {
+      const serverName = Object.hasOwn(MCP_REGISTRY_SERVERS, p.product) ? MCP_REGISTRY_SERVERS[p.product] : Object.hasOwn(ARCHIVED_MCP_REGISTRY_SERVERS, p.product) ? ARCHIVED_MCP_REGISTRY_SERVERS[p.product] : null;
+      need(serverName && p.id === `${p.product}-mcp-registry-${p.version.replaceAll('.', '-')}` && p.url === `${MCP_REGISTRY.origin}/v0.1/servers/${encodeURIComponent(serverName)}/versions/${p.version}`, 'MCP Registry publication identity or address differs');
+    }
     if (p.channel === 'homebrew') {
       const build = p.product === 'oh-router' ? undefined : /-([1-9]\d{0,8})$/.exec(p.id)?.[1];
       const commit = /^https:\/\/github\.com\/hraness\/homebrew-tap\/blob\/([a-f0-9]{40})\//.exec(p.url)?.[1];
       need(Object.hasOwn(HOMEBREW_PACKAGES, p.product) && p.id === homebrewPublicationId(p.version, build, p.product) && commit && p.url === homebrewPublicationUrl(commit, p.product) && Date.parse(p.publishedAt) <= Date.now(), 'Homebrew publication identity, time or address differs');
     }
-    if (p.channel === 'clawhub') need(p.id === clawhubPublicationId(p.product, p.version, p.contentHash) && p.url === clawhubPublicationUrl(p.product) && Date.parse(p.publishedAt) <= Date.now(), 'ClawHub publication identity, time or address differs');
+    if (p.channel === 'clawhub') need((Object.hasOwn(PRODUCTS, p.product) || ARCHIVED_PUBLICATIONS[p.product]?.includes('clawhub')) && p.id === `${p.product}-clawhub-${p.version.replaceAll('.', '-')}-${p.contentHash.slice(0, 8)}` && p.url === `${CLAWHUB.origin}/${CLAWHUB.owner}/skills/${p.product}` && Date.parse(p.publishedAt) <= Date.now(), 'ClawHub publication identity, time or address differs');
     publicUrl(p.url, p.channel === 'mcp-registry' ? [MCP_REGISTRY.origin] : p.channel === 'clawhub' ? [CLAWHUB.origin] : ['https://github.com', 'https://skills.sh', 'https://www.skills.sh', 'https://chatgpt.com', 'https://claude.ai', 'https://cursor.com', 'https://formulae.brew.sh', 'https://www.raycast.com']); seen.add(p.id);
   }
   return ledger;
 }
 export function appendPublications(ledger, entries) {
   validateLedger(ledger); const next = structuredClone(ledger);
-  for (const entry of entries) { const previous = next.publications.find((p) => p.id === entry.id); if (previous) need(canonical(previous) === canonical(entry), 'Publication identity cannot be overwritten'); else { need(entry.product !== 'dawn', 'The DAWN desktop skill was withdrawn'); next.publications.push(entry); } }
+  for (const entry of entries) { const previous = next.publications.find((p) => p.id === entry.id); if (previous) need(canonical(previous) === canonical(entry), 'Publication identity cannot be overwritten'); else { need(!Object.hasOwn(ARCHIVED_PUBLICATIONS, entry.product), `The ${entry.product === 'dawn' ? 'DAWN desktop skill' : 'Sponge integration'} was withdrawn`); next.publications.push(entry); } }
   return validateLedger(next);
 }
 export function checkLedgerAppendOnly(previous, current) {
   validateLedger(previous); validateLedger(current);
-  const archived = (ledger) => ledger.publications.filter((entry) => entry.product === 'dawn').length;
-  need(archived(current) === archived(previous), 'The DAWN desktop skill was withdrawn');
+  for (const id of Object.keys(ARCHIVED_PUBLICATIONS)) {
+    const archived = (ledger) => ledger.publications.filter((entry) => entry.product === id).length;
+    need(archived(current) === archived(previous), `The ${id === 'dawn' ? 'DAWN desktop skill' : 'Sponge integration'} was withdrawn`);
+  }
   for (const entry of previous.publications) need(current.publications.some((p) => p.id === entry.id && canonical(p) === canonical(entry)), 'An existing publication was changed or removed');
 }
 export async function readGovernedLedger(root, sha) {
@@ -526,13 +511,13 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
     try {
       const { observeMcpRegistry } = await import('./mcp-registry.mjs');
       // Every listing verifies before the ledger is written.
-      const sponge = await observeMcpRegistry(data.ledger); const yaptake = await observeMcpRegistry(sponge.ledger, { product: 'yaptake' });
-      const result = { ledger: yaptake.ledger, report: { schemaVersion: 1, source: 'official-mcp-registry', status: 'observed', servers: [sponge.report, yaptake.report] } };
+      const yaptake = await observeMcpRegistry(data.ledger, { product: 'yaptake' });
+      const result = { ledger: yaptake.ledger, report: { schemaVersion: 1, source: 'official-mcp-registry', status: 'observed', servers: [yaptake.report] } };
       const output = render(data.state, data.bundles, data.portfolio, result.ledger, data.directories, data.submissions);
       await writeFile(join(root, 'publication-ledger.json'), json(result.ledger)); await writeRendered(root, output, before);
       await writeFile(join(root, 'dist/registry-observation.json'), json(result.report)); process.stdout.write(json(result.report));
     } catch (error) {
-      await writeFile(join(root, 'dist/registry-observation.json'), json({ schemaVersion: 1, source: 'official-mcp-registry', status: 'pending', reason: 'Registry data, its exact public npm metadata or its immutable MCP bundle release did not verify; prior publication records were preserved.' }));
+      await writeFile(join(root, 'dist/registry-observation.json'), json({ schemaVersion: 1, source: 'official-mcp-registry', status: 'pending', reason: 'Registry data or its immutable MCP bundle release did not verify; prior publication records were preserved.' }));
       throw error;
     }
     return;

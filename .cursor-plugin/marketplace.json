@@ -9,10 +9,6 @@
       "source": "./plugins/oh"
     },
     {
-      "name": "sponge",
-      "source": "./plugins/sponge"
-    },
-    {
       "name": "textmock",
       "source": "./plugins/textmock"
     },

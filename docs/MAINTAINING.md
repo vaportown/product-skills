@@ -5,12 +5,11 @@ the selected products' `/integrations/PRODUCT.json` bundles. It checks changed
 inputs against each product's installation and selected-file requirements.
 Run `npm run check` and review the resulting pull request before merging it.
 
-Yaptake is checked against its admitted release record and Sparkle appcast,
-including version, build, platform, archive address, checksum and signature
-consistency. Sponge is checked against the exact public npm version, executable
-and archive integrity. A source that refers to an unpublished runtime waits;
-the previous admitted package is preserved. These checks do not run the native
-app, inspect a private library or establish live host compatibility.
+Yaptake and OH are checked against their admitted release records and Sparkle
+appcasts, including version, build, platform, archive address, checksum and
+signature consistency. A source that refers to an unpublished runtime waits; the
+previous admitted package is preserved. These checks do not run a native app or
+establish live host compatibility.
 
 Textmock includes one Node.js helper for creating editable conversation links.
 Its version belongs to that helper, independently of the web editor's updates.
@@ -19,7 +18,8 @@ also places it inside each skill directory so standalone skill installers includ
 it. Downloaded code is compared as text; these checks do not execute it.
 
 The DAWN desktop skill and its sample score were withdrawn on 23 November
-2026. Earlier release versions and directory submissions are recorded in the
+2026, and Sponge was retired on 5 December 2026. Earlier release versions,
+registry listings and directory submissions are recorded in the
 [submission history](SUBMISSIONS.md).
 
 The source bundle owns the skill, product README and MIT license. The renderer
@@ -139,7 +139,7 @@ verified before a store publication can be recorded.
 
 skills.sh listing presence has a separate
 [observation record](DIRECTORY_OBSERVATIONS.md). The daily refresh and normal
-publisher verify the four canonical pages without credentials or install
+publisher verify the three canonical pages without credentials or install
 telemetry. `firstVerifiedAt` records our first successful check, not a publisher
 timestamp. Package status follows the selected skill folder's hash independently
 of ZIP and icon revisions. A pending read preserves previous observations and
@@ -147,13 +147,11 @@ fails the workflow visibly after other verified updates can be proposed.
 
 The publisher also checks the [official MCP Registry](https://registry.modelcontextprotocol.io/docs)
 daily and after a successful main check. It reads every page for the fixed
-`io.github.hraness/sponge` and `io.github.hraness/yaptake` servers. A new
-active Sponge listing must match that version's public npm manifest, whose
-generated `mcp` fields supply the local command, arguments and guide URL. A new
-Yaptake listing must name one MCP bundle in an immutable release of this
-repository, with the same file name and SHA-256 that the release reports. The
-observer sends no credentials, downloads no app code and cannot publish to the
-registry.
+`io.github.hraness/yaptake` server. A new Yaptake listing must name one MCP
+bundle in an immutable release of this repository, with the same file name and
+SHA-256 that the release reports. Earlier Sponge registry records remain in the
+ledger. The observer sends no credentials, downloads no app code and cannot
+publish to the registry.
 
 An observation records the registry's first publication time and the SHA-256 of
 its server JSON with object keys sorted. The listing name and version determine
@@ -226,16 +224,14 @@ ordinary checks. No workflow approval or branch protection is bypassed.
 
 ## MCP bundles
 
-Sponge and Yaptake also ship as [MCP bundles](https://github.com/modelcontextprotocol/mcpb)
-(`.mcpb`), which Claude Desktop installs in one step. The renderer writes each
-bundle's files under `mcpb/PRODUCT/`, and the publisher attaches
-`PRODUCT-VERSION.mcpb` to the integration release beside the ZIP. A bundle
-holds a small launcher and no copy of the product. The Sponge launcher runs the
-installed `@hraness/sponge` command after the same package and version checks
-as the plugin. The Yaptake launcher runs the MCP server inside an installed
-Yaptake app only after it checks the app's bundle ID, version, build and
-Developer ID signature. The bundle's version is the plugin version, and any
-change to the bundle's files moves it to a new version.
+Yaptake also ships as an [MCP bundle](https://github.com/modelcontextprotocol/mcpb)
+(`.mcpb`), which Claude Desktop installs in one step. The renderer writes the
+bundle's files under `mcpb/yaptake/`, and the publisher attaches
+`yaptake-VERSION.mcpb` to the integration release beside the ZIP. A bundle
+holds a small launcher and no copy of the product. The Yaptake launcher runs the
+MCP server inside an installed Yaptake app only after it checks the app's bundle
+ID, version, build and Developer ID signature. The bundle's version is the
+plugin version, and any change to the bundle's files moves it to a new version.
 
 To check a bundle locally, run `npm run package`, then
 `npx @anthropic-ai/mcpb validate mcpb/PRODUCT/manifest.json` and
@@ -369,7 +365,7 @@ It supports exactly `hraness/.github` → `profile/README.md` and
 `0thernet/0thernet` → `README.md`. Each target needs one ordered, own-line pair
 of `<!-- hraness-products:start -->` and `<!-- hraness-products:end -->`
 markers. The action preserves every byte outside them and reads the portfolio
-facts from `https://hraness.com/portfolio.json`: the four products and the
+facts from `https://hraness.com/portfolio.json`: the three products and the
 profile-only entries in `PROFILE_ONLY`. It checks each entry's id, address and
 icon path, and shows its name and line as the portfolio states them, so a
 renamed product needs no change in this repository. The portfolio may list OH on

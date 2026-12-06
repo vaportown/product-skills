@@ -12,17 +12,6 @@
       "claude": "review_required",
       "cursor": "review_required"
     },
-    "sponge": {
-      "version": "0.1.9",
-      "contentHash": "0301872142f7165a0d4a38703c579e5d456ce75d3b73eec2cf79ca1fce551a50",
-      "artifactHash": "e5da53f83eb0b2237925a70163a4f53600283adf72548867a56533b03130d352",
-      "github": "published",
-      "skillsSh": "listing_verification_required",
-      "skillsShFirstVerifiedAt": "2026-11-14T23:54:16.409Z",
-      "chatgpt": "eligibility_and_review_required",
-      "claude": "review_required",
-      "cursor": "review_required"
-    },
     "textmock": {
       "version": "0.1.4",
       "contentHash": "3703fdee67b22acc20dd8151b311e269b121ebda9f80885bbb75b73c17b0ad71",

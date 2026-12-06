@@ -16,13 +16,6 @@
       "icon": "/products/oh/icon.png"
     },
     {
-      "id": "sponge",
-      "name": "Sponge",
-      "url": "https://sponge.computer",
-      "short": "Save web articles and PDFs for later.",
-      "icon": "/products/sponge/icon.png"
-    },
-    {
       "id": "yaptake",
       "name": "Yaptake",
       "url": "https://yaptake.com",

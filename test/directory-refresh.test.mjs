@@ -58,15 +58,15 @@ test('listing evidence follows the skill tree while package versions and publish
   const revised = render(changed, bundles, portfolio, ledger, directories);
   for (const id of DIRECTORY_IDS) { assert.notEqual(status(revised)[id].version, status(output)[id].version); assert.equal(status(revised)[id].skillsSh, 'listed'); assert.equal(status(revised)[id].skillsShFirstVerifiedAt, first); }
   const icon = originalIcon({ marker: 79 }); const iconUpdate = structuredClone(changed);
-  Object.assign(iconUpdate.products.sponge.listingIcon, { base64: icon.toString('base64'), bytes: icon.length, sha256: digest(icon), etag: '"synthetic-update"' });
+  Object.assign(iconUpdate.products.yaptake.listingIcon, { base64: icon.toString('base64'), bytes: icon.length, sha256: digest(icon), etag: '"synthetic-update"' });
   const newIcon = render(iconUpdate, bundles, portfolio, ledger, directories);
-  assert.notEqual(status(newIcon).sponge.artifactHash, status(revised).sponge.artifactHash); assert.equal(status(newIcon).sponge.skillsSh, 'listed'); assert.equal(status(newIcon).sponge.skillsShFirstVerifiedAt, first);
+  assert.notEqual(status(newIcon).yaptake.artifactHash, status(revised).yaptake.artifactHash); assert.equal(status(newIcon).yaptake.skillsSh, 'listed'); assert.equal(status(newIcon).yaptake.skillsShFirstVerifiedAt, first);
   assert.deepEqual(packages(state, output).products, packages(state, render(state, bundles, portfolio, ledger)).products);
   const altered = structuredClone(bundles); altered.textmock.files['scripts/textmock-link.mjs'] += '\n// Synthetic selected helper update.\n';
   const admitted = structuredClone(state); admitted.products.textmock.contentHash = digest(canonical(altered.textmock));
   const pending = render(admitted, altered, portfolio, ledger, directories);
   assert.equal(status(pending).textmock.skillsSh, 'listing_verification_required'); assert.equal(status(pending).textmock.skillsShFirstVerifiedAt, first);
-  assert.equal(status(pending).sponge.skillsSh, 'listed');
+  assert.equal(status(pending).yaptake.skillsSh, 'listed');
   const refreshed = structuredClone(directories); refreshed.observations.find((row) => row.product === 'textmock').sourceSkillHash = identities(pending).textmock.sourceSkillHash;
   assert.equal(status(render(admitted, altered, portfolio, ledger, refreshed)).textmock.skillsSh, 'listed');
   assert.deepEqual(status(render({ schemaVersion: 1, products: {} }, {}, portfolio, ledger)), {});

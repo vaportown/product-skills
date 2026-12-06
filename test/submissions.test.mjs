@@ -102,13 +102,13 @@ test('governed catalog history permits the initial file and rejects a symlink re
 
 test('discovery uses each saved public query, labels limited results and points out prior submissions', async () => {
   const catalog = copy(); const known = catalog.submissions[0]; const calls = [];
-  const result = await searchCollections(catalog, 'sponge', { now: () => Date.parse(later), fetchImpl: async (url, options) => {
+  const result = await searchCollections(catalog, 'yaptake', { now: () => Date.parse(later), fetchImpl: async (url, options) => {
     calls.push({ url, options }); assert(url.startsWith('https://api.github.com/search/repositories?')); assert.equal(options.redirect, 'error');
     return new Response(JSON.stringify({ total_count: 21, incomplete_results: false, items: [{ id: known.repositoryId, full_name: known.repository, html_url: `https://github.com/${known.repository}`, private: false, archived: false, fork: false, stargazers_count: 12, forks_count: 3, watchers_count: 12, pushed_at: later }] }), { headers: { 'content-type': 'application/json' } });
   } });
-  assert.equal(calls.length, catalog.searches.find((row) => row.product === 'sponge').queries.length);
+  assert.equal(calls.length, catalog.searches.find((row) => row.product === 'yaptake').queries.length);
   for (const row of result.results) { assert(row.limited); assert(!row.incomplete); assert(!row.query.includes('{recent}')); assert.deepEqual(row.items[0].priorSubmissions, catalog.submissions.filter((item) => item.repository === known.repository).map((item) => item.url)); assert(row.items[0].priorSubmissions.includes(known.url)); }
-  for (const inactive of ['private', 'dawn']) await assert.rejects(searchCollections(catalog, inactive, { fetchImpl: async () => assert.fail() }));
+  for (const inactive of ['private', 'dawn', 'sponge']) await assert.rejects(searchCollections(catalog, inactive, { fetchImpl: async () => assert.fail() }));
 });
 
 test('the index projects existing provider facts and never changes selected product archives', async () => {
