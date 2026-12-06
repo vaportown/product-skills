@@ -2,8 +2,6 @@ import { appendPublications, compareVersion, digest, MCP_REGISTRY, MCP_REGISTRY_
 
 const SCHEMA = 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json';
 const OFFICIAL = 'io.modelcontextprotocol.registry/official';
-const NPM = 'https://registry.npmjs.org';
-const PACKAGE = '@hraness/sponge';
 const MAX_PAGES = 20;
 const GITHUB_API = 'https://api.github.com/repos/hraness/product-skills';
 const BUNDLE_ASSET = /^https:\/\/github\.com\/hraness\/product-skills\/releases\/download\/(integrations-[a-f0-9]{16})\/yaptake-((?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8}))\.mcpb$/;
@@ -34,32 +32,6 @@ function officialRecord(record, name = MCP_REGISTRY.name) {
   need(object(record.server) && record.server.name === name, 'Unexpected registry server identity'); version(record.server.version);
   return official;
 }
-function activeIdentity(record, now) {
-  const official = officialRecord(record); need(official.status === 'active', 'Registry version is not active');
-  const server = record.server;
-  keys(server, ['$schema', 'name', 'title', 'description', 'version', 'websiteUrl', 'packages']);
-  need(server.$schema === SCHEMA, 'Unexpected registry schema'); prose(server.title, 80); prose(server.description, 100);
-  need(Array.isArray(server.packages) && server.packages.length === 1, 'Registry entry must contain only the local npm package');
-  const pkg = server.packages[0]; keys(pkg, ['registryType', 'registryBaseUrl', 'identifier', 'version', 'runtimeHint', 'transport', 'packageArguments']);
-  need(pkg.registryType === 'npm' && pkg.registryBaseUrl === NPM && pkg.identifier === PACKAGE && pkg.version === server.version && pkg.runtimeHint === 'npx', 'Registry package or version differs');
-  keys(pkg.transport, ['type']); need(pkg.transport.type === 'stdio', 'Only the local stdio server may be recorded');
-  need(Array.isArray(pkg.packageArguments) && pkg.packageArguments.length > 0 && pkg.packageArguments.length <= 8, 'Invalid registry package arguments');
-  for (const argument of pkg.packageArguments) { keys(argument, ['type', 'value']); need(argument.type === 'positional' && typeof argument.value === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(argument.value), 'Invalid registry package arguments'); }
-  return { id: mcpRegistryPublicationId(server.version), product: MCP_REGISTRY.product, channel: 'mcp-registry', publishedAt: publishedTimestamp(official.publishedAt, now), url: mcpRegistryPublicationUrl(server.version), version: server.version, contentHash: registryContentHash(server) };
-}
-
-export function registryPublication(record, published, { now = Date.now } = {}) {
-  const entry = activeIdentity(record, now); const server = record.server;
-  need(object(published) && published.name === PACKAGE && published.version === entry.version && published.mcpName === MCP_REGISTRY.name && published.homepage === PRODUCTS.sponge.url && published.bin?.sponge === 'bin/sponge.js' && /^sha512-[A-Za-z0-9+/]{86}==$/.test(published.dist?.integrity ?? ''), 'Exact public npm release identity differs');
-  const mcp = published.mcp; keys(mcp, ['command', 'args', 'guideUrl']);
-  need(mcp.command === 'sponge' && Array.isArray(mcp.args) && mcp.args.length === 1 && mcp.args[0] === 'mcp', 'Published npm MCP command differs');
-  need(typeof mcp.guideUrl === 'string' && mcp.guideUrl.length <= 200, 'Published npm MCP guide is missing');
-  const guide = new URL(mcp.guideUrl);
-  need(guide.origin === PRODUCTS.sponge.url && !guide.username && !guide.password && !guide.port && !guide.search && !guide.hash && /^\/docs\/[a-z][a-z0-9-]*$/.test(guide.pathname) && guide.href === mcp.guideUrl, 'Published npm MCP guide is not a public product document');
-  need(server.websiteUrl === mcp.guideUrl && server.packages[0].packageArguments.length === mcp.args.length && server.packages[0].packageArguments.every((argument, index) => argument.value === mcp.args[index]), 'Registry command or guide differs from its exact npm release');
-  return entry;
-}
-
 // Yaptake's listing names one MCP bundle in an immutable release of this
 // repository. The release readback must show that exact file and SHA-256.
 function bundleIdentity(record, now) {
@@ -116,15 +88,14 @@ export async function observeMcpRegistry(ledger, { fetchImpl = fetch, now = Date
   for (const record of records) {
     const value = record.server.version; const official = officialRecord(record, name);
     if (official.status !== 'active') { outcomes.push({ version: value, status: 'inactive' }); continue; }
-    const listed = product === 'yaptake' ? bundleIdentity(record, now).entry : activeIdentity(record, now); const previous = ledger.publications.find((entry) => entry.id === listed.id);
+    const listed = bundleIdentity(record, now).entry; const previous = ledger.publications.find((entry) => entry.id === listed.id);
     if (previous) { appendPublications({ schemaVersion: 1, publications: [previous] }, [listed]); outcomes.push({ version: value, status: 'unchanged' }); continue; }
     const exact = await publicJson(`${mcpRegistryPublicationUrl(value, product)}?include_deleted=true`, { fetchImpl });
-    let entry;
-    if (product === 'yaptake') { const { tag } = bundleIdentity(exact, now); entry = bundlePublication(exact, await publicJson(`${GITHUB_API}/releases/tags/${tag}`, { fetchImpl, limit: 256 * 1024 }), { now }); }
-    else entry = registryPublication(exact, await publicJson(`${NPM}/@hraness%2fsponge/${value}`, { fetchImpl, limit: 128 * 1024 }), { now });
+    const { tag } = bundleIdentity(exact, now);
+    const entry = bundlePublication(exact, await publicJson(`${GITHUB_API}/releases/tags/${tag}`, { fetchImpl, limit: 256 * 1024 }), { now });
     appendPublications({ schemaVersion: 1, publications: [listed] }, [entry]); entries.push(entry); outcomes.push({ version: value, status: 'recorded' });
   }
-  // Every page, exact listing and npm fact verifies before the caller can write.
+  // Every page, exact listing and immutable release verifies before the caller can write.
   const updated = appendPublications(ledger, entries);
   return { ledger: updated, report: { schemaVersion: 1, source: 'official-mcp-registry', server: name, status: records.length ? 'observed' : 'not_listed', pages, outcomes } };
 }

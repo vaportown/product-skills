@@ -4,10 +4,11 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseUnique } from './distribution.mjs';
 
-const established = ['sponge', 'textmock', 'yaptake'];
+const archivedIds = ['dawn', 'sponge'];
+const established = ['textmock', 'yaptake'];
 export const DIRECTORY_IDS = Object.freeze([...established, 'oh']);
-// Preserve the original DAWN observation after withdrawing its source skill.
-const recordedIds = ['dawn', ...DIRECTORY_IDS];
+// Preserve the original DAWN and Sponge observations after withdrawing their source skills.
+const recordedIds = [...archivedIds, ...DIRECTORY_IDS];
 export const DIRECTORY_FILE = 'catalog/directory-observations.json';
 const origin = 'https://www.skills.sh';
 const scope = 'listing-presence';
@@ -207,7 +208,7 @@ export async function observeDirectories(previous, sources, { fetchImpl = fetch,
   const completedAt = now(); need(Number.isFinite(startedAt) && Number.isFinite(completedAt) && completedAt >= startedAt, 'Directory check clock moved backward');
   const observedAt = new Date(completedAt).toISOString(); const clock = () => completedAt;
   const active = verified.map((id) => ({ product: id, url: directoryUrl(id), firstVerifiedAt: previous.observations.find((row) => row.product === id)?.firstVerifiedAt ?? observedAt, sourceSkillHash: sources[id].sourceSkillHash }));
-  const observations = [...previous.observations.filter((row) => row.product === 'dawn'), ...active];
+  const observations = [...previous.observations.filter((row) => archivedIds.includes(row.product)), ...active];
   const next = validateDirectoryObservations({ schemaVersion: 1, scope, observations }, { now: clock });
   const report = { schemaVersion: 1, scope, checkedAt: observedAt, status: pending.length ? 'pending' : 'verified', remoteFileBytesVerified: false, products: verified };
   if (pending.length) report.pendingProducts = pending;
@@ -216,7 +217,7 @@ export async function observeDirectories(previous, sources, { fetchImpl = fetch,
 export function mergePendingDirectoryObservations(pending, desired, baseline, options = {}) {
   for (const value of [pending, desired, baseline]) validateDirectoryObservations(value, options);
   for (const original of baseline.observations) {
-    for (const value of [pending, desired]) { const row = value.observations.find((entry) => entry.product === original.product); need(row && row.url === original.url && row.firstVerifiedAt === original.firstVerifiedAt && (row.product !== 'dawn' || row.sourceSkillHash === original.sourceSkillHash), 'An existing first directory verification was changed or removed'); }
+    for (const value of [pending, desired]) { const row = value.observations.find((entry) => entry.product === original.product); need(row && row.url === original.url && row.firstVerifiedAt === original.firstVerifiedAt && (!archivedIds.includes(row.product) || row.sourceSkillHash === original.sourceSkillHash), 'An existing first directory verification was changed or removed'); }
   }
   if (!desired.observations.length) { need(!pending.observations.length, 'Pending directory evidence cannot be removed'); return structuredClone(desired); }
   const observations = recordedIds.flatMap((id) => {

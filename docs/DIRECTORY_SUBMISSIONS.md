@@ -2,7 +2,7 @@
 
 Check the [submission index](SUBMISSIONS.md) for prior proposals, verified listings
 and saved collection searches before starting another submission. The DAWN desktop
-skill was withdrawn on 23 November 2026.
+skill was withdrawn on 23 November 2026, and Sponge was retired on 5 December 2026.
 
 Each product is a separate plugin in this repository's `hraness-products`
 marketplace. Its generated README contains install commands and product setup;
@@ -12,15 +12,15 @@ listed separately from the integration version.
 
 | Product | Source path and setup |
 | --- | --- |
+| OH | [`plugins/oh`](../plugins/oh/README.md) |
 | Yaptake | [`plugins/yaptake`](../plugins/yaptake/README.md) |
 | Textmock | [`plugins/textmock`](../plugins/textmock/README.md) |
-| Sponge | [`plugins/sponge`](../plugins/sponge/README.md) |
 
 The MIT license covers the selected skills, helpers and integration files.
 Product applications have their own licenses and access requirements.
-Yaptake requires its Mac app. Sponge requires its installed CLI and an existing
-library. Textmock includes a local link helper; editing and export happen in the
-product. Installing a plugin does not install an application or grant an account.
+Yaptake and OH require their Mac apps. Textmock includes a local link helper;
+editing and export happen in the product. Installing a plugin does not install
+an application or grant an account.
 
 ## Prepare the exact source
 
@@ -41,9 +41,9 @@ Check the portable files with the official
 Claude Code installation, check each product before submission:
 
 ```sh
+claude plugin validate --strict --profile directory --json plugins/oh
 claude plugin validate --strict --profile directory --json plugins/yaptake
 claude plugin validate --strict --profile directory --json plugins/textmock
-claude plugin validate --strict --profile directory --json plugins/sponge
 ```
 
 Schema validation establishes file compatibility. Reviewers may also require a
@@ -59,11 +59,11 @@ needs project-owner access or Apps Management Write and a verified individual or
 business identity. Check the current console for account eligibility before
 starting a submission.
 
-These skills require a local executor. For Textmock, use the [desktop-only flow](https://developers.openai.com/plugins/deploy/desktop-only).
-Yaptake and Sponge configure local stdio MCP servers. Public local-MCP
+These skills require a local executor. For OH and Textmock, use the [desktop-only flow](https://developers.openai.com/plugins/deploy/desktop-only).
+Yaptake configures a local stdio MCP server. Public local-MCP
 submissions currently require an approved partner organization and an allowlist
-arranged through an OpenAI representative. Confirm acceptance of their separately
-installed product runtimes; these packages do not bundle those applications or
+arranged through an OpenAI representative. Confirm acceptance of its separately
+installed product runtime; these packages do not bundle applications or
 pretend to provide a hosted endpoint.
 
 The generated OpenAI metadata supplies names, descriptions and icons. A local-MCP
@@ -87,7 +87,7 @@ plugins that run a local MCP server or ship scripts and other files that aren't
 Markdown, text, JSON, YAML or images. Submit the generated copy under
 `directory/claude/<product>` instead of `plugins/<product>`. It keeps the
 product's skill, its listing links and icon, and drops the local MCP
-configuration, launchers and adapters.
+configuration and launchers.
 Textmock's copy drops the link helper and describes the share-link format, which
 the agent encodes with a one-line command. A submission's
 path can't change later, so withdraw a refused `plugins/<product>` submission and
@@ -212,7 +212,6 @@ host tests.
 | --- | --- | --- |
 | Yaptake | Inspect a supplied project; cut a filler; shorten a pause; correct a caption; validate and preview an edit. | A stale revision; a different project open in the app; an export allowance or account action that requires the user. |
 | Textmock | Make a fictional conversation link; use dark appearance; set a clock; include both speakers; open a link as an editable copy. | An unknown or private-note field; an oversized conversation; importing real Messages without permission. |
-| Sponge | Find saved passages; read their context; cite a source; queue a requested public URL; add a requested note. | A different program named `sponge`; an absent library; model setup, account login or sync activation without a request. |
 
 Keep actual submission URLs, review decisions and timestamps separate from the
 package version. Add a verified publication record only after the public listing

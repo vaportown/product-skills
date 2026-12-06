@@ -55,7 +55,7 @@ test('profiles link a profile-only portfolio entry after reading its new destina
 });
 test('generated writes reject symlink escapes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'product-write-')); const outside = await mkdtemp(join(tmpdir(), 'product-outside-'));
-  try { await symlink(outside, join(root, 'plugins')); await assert.rejects(writeRendered(root, { 'plugins/sponge/README.md': 'Do not write outside the repository.' })); }
+  try { await symlink(outside, join(root, 'plugins')); await assert.rejects(writeRendered(root, { 'plugins/yaptake/README.md': 'Do not write outside the repository.' })); }
   finally { await rm(root, { recursive: true, force: true }); await rm(outside, { recursive: true, force: true }); }
 });
 test('the read-only profile check follows public facts and preserves personal text without a token', async () => {

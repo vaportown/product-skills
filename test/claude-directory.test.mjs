@@ -21,9 +21,11 @@ test('Claude directory copies ship only file types the directory accepts from an
     assert.ok(!manifest.mcpServers && !manifest.hooks, id);
   }
 });
-test('the withdrawn DAWN skill has no Claude directory copy', () => {
-  assert(!CLAUDE_DIRECTORY_PRODUCTS.includes('dawn'));
-  assert.equal(claudeDirectoryFiles('dawn', {}, {}), null);
+test('withdrawn skills have no Claude directory copy', () => {
+  for (const id of ['dawn', 'sponge']) {
+    assert(!CLAUDE_DIRECTORY_PRODUCTS.includes(id));
+    assert.equal(claudeDirectoryFiles(id, {}, {}), null);
+  }
 });
 
 test('the Textmock directory copy makes the same links as the bundled helper', async () => {

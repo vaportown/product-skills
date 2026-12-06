@@ -1,7 +1,5 @@
 import { GUIDE_FILES, GUIDE_RECORD } from './guides.mjs';
-import { raycastPath } from './raycast.mjs';
 import { listingIconPath } from './listing.mjs';
-import { spongeSupportPath } from './sponge.mjs';
 import { claudeDirectoryPath } from './claude-directory.mjs';
 import { mcpbPath } from './mcpb.mjs';
 
@@ -9,10 +7,10 @@ export function validateUpdateFiles(kind, files) {
   if (!['products', 'publications', 'guides', 'submissions'].includes(kind) || !Array.isArray(files) || files.length === 0 || files.length >= 100) throw new Error('Invalid owned update files');
   if (kind === 'guides') { if (new Set(files).size !== files.length || files.some((file) => ![...GUIDE_FILES, GUIDE_RECORD].includes(file))) throw new Error('A shared-guide update contains an unrelated file'); return; }
   if (kind === 'submissions') { if (new Set(files).size !== files.length || files.some((file) => !['catalog/submissions.json', 'docs/SUBMISSIONS.md'].includes(file))) throw new Error('A submission update contains an unrelated file'); return; }
-  const product = '(?:oh|yaptake|textmock|sponge)';
+  const product = '(?:oh|yaptake|textmock)';
   const fixed = kind === 'publications' ? ['publication-ledger.json', 'catalog/store-status.json', 'catalog/homebrew-observation.json', 'catalog/directory-observations.json', 'docs/SUBMISSIONS.md'] : ['README.md', 'catalog/admitted.json', 'catalog/portfolio.json', 'catalog/store-status.json', 'catalog/directory-observations.json', '.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json', 'docs/SUBMISSIONS.md'];
   const generated = [new RegExp(`^bundles/${product}\\.json$`), new RegExp(`^skills/${product}/SKILL\\.md$`), new RegExp(`^plugins/(${product})/(?:LICENSE|README\\.md|plugin\\.json|runtime\\.json|mcp\\.json|\\.mcp\\.json|\\.(?:codex|claude|cursor)-plugin/plugin\\.json|skills/\\1/SKILL\\.md)$`), /^(?:plugins\/textmock\/)?skills\/textmock\/scripts\/textmock-link\.mjs$/, /^plugins\/textmock\/scripts\/textmock-link\.mjs$/];
-  for (const path of files) if (typeof path !== 'string' || !(fixed.includes(path) || (kind === 'products' && (generated.some((pattern) => pattern.test(path)) || raycastPath(path) || listingIconPath(path) || spongeSupportPath(path) || claudeDirectoryPath(path) || mcpbPath(path))))) throw new Error('An owned update contains an unrelated file');
+  for (const path of files) if (typeof path !== 'string' || !(fixed.includes(path) || (kind === 'products' && (generated.some((pattern) => pattern.test(path)) || listingIconPath(path) || claudeDirectoryPath(path) || mcpbPath(path))))) throw new Error('An owned update contains an unrelated file');
 }
 
 export function successfulRequired(value, sha) {

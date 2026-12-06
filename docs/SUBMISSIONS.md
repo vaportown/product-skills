@@ -236,7 +236,7 @@ These rows come from the existing records. The ledger keeps every earlier public
 | oh-router | Homebrew formula | [0.1.39](https://github.com/hraness/homebrew-tap/blob/2ef777874b7d2cc3f28da7c4cd995ba35d177b92/Formula/oh-router.rb) | Published 2026-12-03 |
 | OHputer | GitHub package | [0.1.7](https://github.com/hraness/product-skills/releases/tag/integrations-57ba2f827022d584) | Published 2026-12-03 |
 | DAWN | skills.sh | [Historical listing](https://www.skills.sh/hraness/product-skills/dawn) | First verified 2026-11-14 |
-| Sponge | skills.sh | [Earlier listing; verification required](https://www.skills.sh/hraness/product-skills/sponge) | First verified 2026-11-14 |
+| Sponge | skills.sh | [Historical listing](https://www.skills.sh/hraness/product-skills/sponge) | First verified 2026-11-14 |
 | Textmock | skills.sh | [Earlier listing; verification required](https://www.skills.sh/hraness/product-skills/textmock) | First verified 2026-11-14 |
 | Yaptake | skills.sh | [Earlier listing; verification required](https://www.skills.sh/hraness/product-skills/yaptake) | First verified 2026-11-14 |
 
@@ -244,24 +244,14 @@ These rows come from the existing records. The ledger keeps every earlier public
 
 | Product | OpenAI | Claude | Cursor |
 | --- | --- | --- | --- |
-| Sponge | Eligibility and review required | Review required | Review required |
 | Textmock | Review required | Review required | Review required |
 | Yaptake | Eligibility and review required | Review required | Review required |
 
-No host directory submission URL has been verified for these packages. Sponge’s packaged Raycast Script Commands require manual import; they are not a Raycast Store listing. Follow [directory submission instructions](DIRECTORY_SUBMISSIONS.md) for account, demonstration and product requirements. Record a real provider acknowledgement before adding a submission claim.
+No host directory submission URL has been verified for these packages. Follow [directory submission instructions](DIRECTORY_SUBMISSIONS.md) for account, demonstration and product requirements. Record a real provider acknowledgement before adding a submission claim.
 
 ## Repeat the collection searches
 
 Use Node.js 24 and run `node scripts/submissions.mjs search PRODUCT` for one saved strategy. Each query requests the first 20 public results, sorted by stars. `{recent}` becomes the date 180 days before the run. The report identifies limited or incomplete results; it does not infer visitors or search traffic. Stars, forks and watchers describe public activity. Check subject fit and contribution rules before proposing an entry.
-
-### Sponge
-
-Local reading libraries, saving and annotating sources, CLI tools and installable MCP. Use the public homepage for proprietary runtime entries; do not label the runtime as open source.
-
-- `awesome cli in:name stars:>=1000 archived:false is:public fork:false pushed:>={recent}`
-- `"knowledge management" topic:awesome-list stars:>=100 archived:false is:public fork:false pushed:>={recent}`
-- `awesome skills in:name stars:>=500 archived:false is:public fork:false pushed:>={recent}`
-- `awesome mcp in:name stars:>=1000 archived:false is:public fork:false pushed:>={recent}`
 
 ### Textmock
 

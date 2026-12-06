@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "command": "sponge",
-  "package": "@hraness/sponge",
-  "version": "0.109.3",
-  "node": ">=24.20.0",
-  "homepage": "https://sponge.computer"
-}

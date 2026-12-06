@@ -10,7 +10,7 @@ import { originalIcon } from './fixtures/listing-icon.mjs';
 
 const main = 'a'.repeat(40); const head = 'b'.repeat(40); const tree = 'c'.repeat(40); const mainTree = 'd'.repeat(40); const nextTree = 'e'.repeat(40); const nextHead = 'f'.repeat(40);
 const blob = (bytes) => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
-const selected = 'plugins/sponge/README.md'; const before = Buffer.from('Earlier generated instructions.\n'); const after = Buffer.from('Current generated instructions.\n');
+const selected = 'plugins/yaptake/README.md'; const before = Buffer.from('Earlier generated instructions.\n'); const after = Buffer.from('Current generated instructions.\n');
 function server({ current = head, conflict = false, matchesMain = false, selectedPath = selected, oldMode = '100644', oldBytes = before } = {}) {
   let actual = current; const writes = [];
   const read = async (path) => {
@@ -31,15 +31,7 @@ function server({ current = head, conflict = false, matchesMain = false, selecte
   };
   return { kind: 'products', branch: 'automation/products-1-1', sourceBase: main, head, desired: { [selectedPath]: after }, bot: { login: APP_BOT, id: 12345 }, read, write, writes };
 }
-test('conditional generated refresh preserves executable Raycast files and repairs a stale mode only on its closed paths', async () => {
-  for (const selectedPath of ['adapters/raycast/save-url.sh', 'plugins/sponge/adapters/raycast/search-library.sh']) {
-    const current = server({ selectedPath, oldMode: '100755' }); await refreshGeneratedPull(current);
-    assert.equal(current.writes.find(entry => entry.path.endsWith('/git/trees')).body.tree[0].mode, '100755');
-    const modeOnly = server({ selectedPath, oldBytes: after }); await refreshGeneratedPull(modeOnly);
-    assert.equal(modeOnly.writes.find(entry => entry.path.endsWith('/git/trees')).body.tree[0].mode, '100755');
-    const unchanged = server({ selectedPath, oldMode: '100755', oldBytes: after });
-    assert.equal((await refreshGeneratedPull(unchanged)).changed, false); assert.equal(unchanged.writes.length, 0);
-  }
+test('conditional generated refresh rejects executable tree entries', async () => {
   const unrelated = server({ oldMode: '100755' }); await assert.rejects(refreshGeneratedPull(unrelated), /unexpected tree/); assert.equal(unrelated.writes.length, 0);
 });
 test('an open proposal with an older failed generated head receives only the latest desired files', async () => {
@@ -58,7 +50,7 @@ test('generated refresh refuses concurrent heads and retains proposals whose con
   const obsolete = server({ matchesMain: true }); assert.equal((await refreshGeneratedPull(obsolete)).matchesMain, true); assert.ok(!obsolete.writes.some((entry) => entry.path.endsWith('/git/commits')));
 });
 test('pending publication refresh keeps the first verified timestamp while preserving committed entries', () => {
-  const entry = (id, version = '0.1.0') => ({ id, product: 'sponge', channel: 'github', version, contentHash: 'a'.repeat(64), publishedAt: '2026-11-14T18:00:00.000Z', url: 'https://github.com/hraness/product-skills/releases/tag/integrations-aabbccddeeff0011' });
+  const entry = (id, version = '0.1.0') => ({ id, product: 'yaptake', channel: 'github', version, contentHash: 'a'.repeat(64), publishedAt: '2026-11-14T18:00:00.000Z', url: 'https://github.com/hraness/product-skills/releases/tag/integrations-aabbccddeeff0011' });
   const baseline = { schemaVersion: 1, publications: [entry('committed')] };
   const pending = { schemaVersion: 1, publications: [...baseline.publications, entry('pending')] };
   const repeated = { ...entry('pending'), publishedAt: '2026-11-14T19:00:00.000Z', url: 'https://github.com/hraness/product-skills/releases/tag/integrations-1122334455667788' };
@@ -71,15 +63,15 @@ test('pending publication refresh keeps the first verified timestamp while prese
 test('desired file capture uses the closed path set and refuses symlink escapes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'generated-desired-')); const outside = await mkdtemp(join(tmpdir(), 'generated-outside-'));
   try {
-    await mkdir(join(root, 'plugins/sponge'), { recursive: true }); await writeFile(join(root, selected), after);
-    const captured = await captureGenerated(root, 'products', [selected, 'plugins/sponge/LICENSE']); assert.deepEqual(captured[selected], await readFile(join(root, selected))); assert.equal(captured['plugins/sponge/LICENSE'], null);
+    await mkdir(join(root, 'plugins/yaptake'), { recursive: true }); await writeFile(join(root, selected), after);
+    const captured = await captureGenerated(root, 'products', [selected, 'plugins/yaptake/LICENSE']); assert.deepEqual(captured[selected], await readFile(join(root, selected))); assert.equal(captured['plugins/yaptake/LICENSE'], null);
     await assert.rejects(captureGenerated(root, 'products', ['scripts/private.mjs']));
     await rm(join(root, selected)); await symlink(join(outside, 'private.txt'), join(root, selected)); await assert.rejects(captureGenerated(root, 'products', [selected]));
   } finally { await rm(root, { recursive: true, force: true }); await rm(outside, { recursive: true, force: true }); }
 });
 
 test('a validated public icon refresh keeps exact binary bytes and rejects invalid images before any API write', async () => {
-  const path = 'plugins/sponge/assets/icon.png'; const bytes = originalIcon({ marker: 71 });
+  const path = 'plugins/yaptake/assets/icon.png'; const bytes = originalIcon({ marker: 71 });
   const current = server({ selectedPath: path, oldBytes: originalIcon() }); current.desired[path] = bytes;
   await refreshGeneratedPull(current);
   const blob = current.writes.find(entry => entry.path.endsWith('/git/blobs'));

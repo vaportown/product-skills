@@ -3,10 +3,10 @@ import { crc32, inflateSync } from 'node:zlib';
 
 export const MAX_ICON_BYTES = 64 * 1024;
 const need = (condition, message) => { if (!condition) throw new Error(message); };
-const productId = (id) => need(/^(?:oh|yaptake|textmock|sponge)$/.test(id), 'Unknown listing product');
+const productId = (id) => need(/^(?:oh|yaptake|textmock)$/.test(id), 'Unknown listing product');
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const iconName = 'assets/icon.png';
-export function listingIconPath(path) { return /^(?:(?:plugins|directory\/claude)\/(?:oh|yaptake|textmock|sponge)|mcpb\/(?:sponge|yaptake))\/assets\/icon\.png$/.test(path); }
+export function listingIconPath(path) { return /^(?:(?:plugins|directory\/claude)\/(?:oh|yaptake|textmock)|mcpb\/yaptake)\/assets\/icon\.png$/.test(path); }
 export function portfolioIconURL(project) {
   productId(project.id); need(project.icon === `/products/${project.id}/icon.png`, 'Unexpected portfolio icon path');
   return new URL(project.icon, 'https://hraness.com/portfolio.json').href;
@@ -68,7 +68,6 @@ function runtimeRequirement(manifest) {
   const name = manifest.product.name, runtime = manifest.runtime;
   if (runtime.install.type === 'private-release') return `Requires access to ${name}'s private preview, its separately installed CLI and Bun ${runtime.bun.slice(2)} or later.`;
   if (runtime.install.type === 'app') return `Requires the separately installed ${name} app and its local command on Apple silicon with macOS ${runtime.platform.minimumVersion} or later.`;
-  if (runtime.install.type === 'npm') return `Requires the separately installed ${runtime.install.package} CLI, Node.js ${runtime.node.slice(2)} or later and an initialized local library.`;
   return `The included share-link helper requires Node.js ${runtime.helper.node.slice(2)} or later. Open its link in ${name} to export an image or video.`;
 }
 export function listingInterface(manifest, project, hasIcon) {
@@ -76,6 +75,5 @@ export function listingInterface(manifest, project, hasIcon) {
 }
 export function agentInstallInstructions(id) {
   productId(id);
-  const mcp = id === 'sponge' ? `\n## Local MCP setup\n\nThe included launcher checks the installed \`@hraness/sponge\` package and runs a\nread-only version probe before starting its MCP server. It refuses an unrelated\n\`sponge\` command. It does not install software, sign in or initialize a library.\n\nThe server uses your existing default library. To choose another existing library,\nset \`SPONGE_MCP_LIBRARY\` to its absolute directory in the agent's environment. If\nyour Sponge command is outside PATH, set \`SPONGE_CLI\` to its absolute path. Follow\nthe setup guide above when the launcher reports a missing command or library.\n` : '';
-  return `## Add the skill to an agent\n\nSet up the product as described above, then install its integration files.\n\nFor Codex CLI:\n\n\`\`\`sh\ncodex plugin marketplace add https://github.com/hraness/product-skills.git\ncodex plugin add ${id}@hraness-products\n\`\`\`\n\nIn Claude Code:\n\n\`\`\`text\n/plugin install ${id} --marketplace hraness/product-skills\n\`\`\`\n\nA Cursor team marketplace administrator can import\n\`https://github.com/hraness/product-skills\`, then select this product. See\n[Cursor's repository import instructions](https://cursor.com/docs/plugins#add-a-team-marketplace).\nThese repository installs are separate from public directory approval.\n${mcp}`;
+  return `## Add the skill to an agent\n\nSet up the product as described above, then install its integration files.\n\nFor Codex CLI:\n\n\`\`\`sh\ncodex plugin marketplace add https://github.com/hraness/product-skills.git\ncodex plugin add ${id}@hraness-products\n\`\`\`\n\nIn Claude Code:\n\n\`\`\`text\n/plugin install ${id} --marketplace hraness/product-skills\n\`\`\`\n\nA Cursor team marketplace administrator can import\n\`https://github.com/hraness/product-skills\`, then select this product. See\n[Cursor's repository import instructions](https://cursor.com/docs/plugins#add-a-team-marketplace).\nThese repository installs are separate from public directory approval.\n`;
 }

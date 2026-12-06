@@ -2,9 +2,10 @@
 
 The [directory observations](../catalog/directory-observations.json) record when
 Dawn, Sponge, Textmock and Yaptake were first verified on skills.sh. They describe
-listing presence. DAWN’s historical record remains after withdrawal of its
-desktop skill on 23 November 2026. The observer checks Sponge, Textmock,
-Yaptake and OH, and adds OH’s first verification once its listing matches.
+listing presence. Historical records remain after withdrawal of DAWN’s desktop
+skill on 23 November 2026 and Sponge’s retirement on 5 December 2026. The
+observer checks Textmock, Yaptake and OH, and adds OH’s first verification once
+its listing matches.
 
 `firstVerifiedAt` is the time of our first complete, successful check of the four
 listings. The initial date comes from the
@@ -28,7 +29,7 @@ node scripts/skills-sh-observer.mjs observe
 node scripts/distribution.mjs record-directories
 ```
 
-`check` validates the saved records. `observe` reads the four current public
+`check` validates the saved records. `observe` reads the three current public
 URLs and prints proposed records and a check report. It does not write files,
 install skills or send install telemetry.
 
@@ -63,8 +64,8 @@ observer needs no new credentials and does not call an undocumented API.
 check. It is the SHA-256 of the UTF-8 JSON encoding of a sorted array of
 `{path, bytes, sha256}` entries. Paths are relative to `skills/<product>/` and
 file hashes cover their original bytes. The helper and example participate in
-the hash. Icons, integration ZIP versions, MCP launchers and Raycast adapters
-outside the skill folder do not.
+the hash. Icons, integration ZIP versions and MCP launchers outside the skill
+folder do not.
 
 This hash does not prove the bytes in a directory cache. The observer checks
 listing presence; `remoteFileBytesVerified` is false in its check report. The
@@ -75,7 +76,7 @@ successful presence check without inventing a new directory publication date.
 ## Consume the records
 
 `observeDirectories(previous, sources, options)` returns a proposed record and
-a report after all four reads finish. `readDirectorySources(root)`
+a report after all three reads finish. `readDirectorySources(root)`
 builds the expected identities from regular UTF-8 checkout files. The selected
 frontmatter uses one-line scalar `name` and `description` fields; unsupported
 YAML forms fail the check.
@@ -108,4 +109,4 @@ historical evidence; the pending workflow report describes that failed check.
 Use wording such as “skills.sh listing first verified” for search-measurement
 annotations. Keep this event distinct from a GitHub release or a publisher's
 recorded publication date. A “listed” status describes directory availability;
-it grants no ChatGPT, Claude, Cursor or Raycast store approval.
+it grants no ChatGPT, Claude or Cursor store approval.

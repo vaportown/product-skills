@@ -7,24 +7,24 @@ import { CLAUDE_DIRECTORY_ROOT } from '../scripts/claude-directory.mjs';
 import { MCPB_ROOT } from '../scripts/mcpb.mjs';
 test('a product update may change every generated package file', () => {
   // Reconcile rewrites these folders. A file it can write but an update may not carry stops every product update.
-  const roots = ['plugins', 'skills', 'adapters', CLAUDE_DIRECTORY_ROOT, MCPB_ROOT];
+  const roots = ['plugins', 'skills', CLAUDE_DIRECTORY_ROOT, MCPB_ROOT];
   const tracked = execFileSync('git', ['ls-files', '-z', '--', ...roots], { cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8' }).split('\0').filter(Boolean);
   for (const root of roots) assert.ok(tracked.some((path) => path.startsWith(`${root}/`)), root);
   for (const path of tracked) assert.doesNotThrow(() => validateUpdateFiles('products', [path]), path);
-  for (const path of ['directory/claude/textmock/scripts/textmock-link.mjs', 'directory/claude/textmock/.mcp.json', 'directory/claude/textmock/skills/sponge/SKILL.md', 'directory/claude/sponge/skills/dawn/examples/morning-study.md', 'directory/claude/other/README.md', 'directory/claude/textmock/../README.md', 'directory/other/textmock/README.md', 'mcpb/dawn/manifest.json', 'mcpb/yaptake/server/cli.mjs', 'mcpb/sponge/extra.js']) assert.throws(() => validateUpdateFiles('products', [path]), path);
-  for (const path of ['directory/claude/textmock/README.md', 'mcpb/sponge/manifest.json']) assert.throws(() => validateUpdateFiles('publications', [path]), path);
+  for (const path of ['directory/claude/textmock/scripts/textmock-link.mjs', 'directory/claude/textmock/.mcp.json', 'directory/claude/textmock/skills/yaptake/SKILL.md', 'directory/claude/sponge/README.md', 'directory/claude/other/README.md', 'directory/claude/textmock/../README.md', 'directory/other/textmock/README.md', 'mcpb/dawn/manifest.json', 'mcpb/sponge/manifest.json', 'mcpb/yaptake/server/cli.mjs', 'mcpb/yaptake/extra.js', 'adapters/raycast/save-url.sh']) assert.throws(() => validateUpdateFiles('products', [path]), path);
+  for (const path of ['directory/claude/textmock/README.md', 'mcpb/yaptake/manifest.json']) assert.throws(() => validateUpdateFiles('publications', [path]), path);
 });
 test('owned update branches contain only their exact generated files', () => {
-  assert.doesNotThrow(() => validateUpdateFiles('products', ['catalog/admitted.json', 'plugins/sponge/skills/sponge/SKILL.md', 'plugins/yaptake/.claude-plugin/plugin.json']));
+  assert.doesNotThrow(() => validateUpdateFiles('products', ['catalog/admitted.json', 'plugins/oh/skills/oh/SKILL.md', 'plugins/yaptake/.claude-plugin/plugin.json']));
   assert.doesNotThrow(() => validateUpdateFiles('publications', ['publication-ledger.json', 'catalog/store-status.json']));
   for (const kind of ['products', 'publications']) {
     assert.doesNotThrow(() => validateUpdateFiles(kind, ['catalog/directory-observations.json']));
     for (const path of ['catalog/directory-observations.json.bak', 'catalog/directory-verification-2026-11-14.json', 'catalog/../directory-observations.json']) assert.throws(() => validateUpdateFiles(kind, [path]));
   }
   assert.doesNotThrow(() => validateUpdateFiles('products', ['plugins/textmock/scripts/textmock-link.mjs', 'plugins/textmock/skills/textmock/scripts/textmock-link.mjs', 'skills/textmock/scripts/textmock-link.mjs']));
-  for (const path of ['scripts/distribution.mjs', '.github/workflows/check.yml', 'plugins/sponge/skills/yaptake/SKILL.md', 'plugins/sponge/../README.md', 'publication-ledger.json']) assert.throws(() => validateUpdateFiles('products', [path]));
+  for (const path of ['scripts/distribution.mjs', '.github/workflows/check.yml', 'plugins/yaptake/skills/oh/SKILL.md', 'plugins/yaptake/../README.md', 'publication-ledger.json']) assert.throws(() => validateUpdateFiles('products', [path]));
   assert.throws(() => validateUpdateFiles('publications', ['README.md']));
-  for (const path of ['plugins/sponge/scripts/textmock-link.mjs', 'skills/textmock/scripts/unreviewed.mjs', 'bundles/dawn.json', 'skills/dawn/SKILL.md', 'plugins/dawn/skills/dawn/examples/morning-study.ts', 'skills/dawn/examples/morning-study.ts', 'directory/claude/dawn/README.md', 'skills/dawn/examples/private.ts', 'plugins/dawn/skills/textmock/scripts/textmock-link.mjs']) assert.throws(() => validateUpdateFiles('products', [path]));
+  for (const path of ['plugins/yaptake/scripts/textmock-link.mjs', 'skills/textmock/scripts/unreviewed.mjs', 'bundles/dawn.json', 'bundles/sponge.json', 'skills/dawn/SKILL.md', 'skills/sponge/SKILL.md', 'plugins/sponge/README.md', 'plugins/dawn/skills/dawn/examples/morning-study.ts', 'skills/dawn/examples/morning-study.ts', 'directory/claude/dawn/README.md', 'skills/dawn/examples/private.ts', 'plugins/dawn/skills/textmock/scripts/textmock-link.mjs']) assert.throws(() => validateUpdateFiles('products', [path]));
 });
 test('a stale branch updates conditionally and waits for the new head before dispatch can continue', async () => {
   const expected = 'a'.repeat(40); let reads = 0; let requests = 0;

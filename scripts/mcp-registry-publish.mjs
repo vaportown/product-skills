@@ -8,7 +8,7 @@ import { bundlePublication } from './mcp-registry.mjs';
 // Publishes Yaptake's MCP bundle to the official MCP Registry from trusted main.
 // GitHub Actions OIDC is the only credential: the registry exchanges it for a
 // short-lived token scoped to io.github.hraness/*, and this helper permits only
-// the fixed Yaptake name. Sponge publishes from its own npm release workflow.
+// the fixed Yaptake name.
 const repository = 'hraness/product-skills';
 const repositoryId = '1458031600';
 const ownerId = '307125679';

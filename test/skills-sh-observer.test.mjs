@@ -54,34 +54,35 @@ test('source hashes include every selected skill file and parse the owned scalar
   const changed = sourceSkillIdentity('textmock', { 'scripts/textmock-link.mjs': 'export const version = 2;\n', 'SKILL.md': text('textmock') });
   assert.notEqual(original.sourceSkillHash, changed.sourceSkillHash); assert.equal(original.description, changed.description);
   assert.deepEqual(sourceSkillIdentity('textmock', { 'scripts/textmock-link.mjs': 'export const version = 1;\n', 'SKILL.md': text('textmock') }), original);
-  assert.equal(sourceSkillIdentity('sponge', { 'SKILL.md': text('sponge', '"Write a # section."') }).description, 'Write a # section.');
-  assert.equal(sourceSkillIdentity('sponge', { 'SKILL.md': text('sponge', "'A user''s song.'") }).description, "A user's song.");
-  for (const files of [{ '../private': 'x', 'SKILL.md': text('sponge') }, { 'SKILL.md': text('textmock') }, { 'SKILL.md': text('sponge').replace('description:', 'name: sponge\ndescription:') }, { 'SKILL.md': text('sponge', '|') }, { 'SKILL.md': text('sponge', 'true') }, { 'SKILL.md': text('sponge'), 'large.md': 'x'.repeat(65536) }, { 'SKILL.md': Buffer.from([255]) }]) assert.throws(() => sourceSkillIdentity('sponge', files));
-  for (const description of ['Current description.\n  Additional valid YAML text.', 'Current description.\n"description": Another value.', 'Current description.\n\'name\': dawn']) assert.throws(() => sourceSkillIdentity('sponge', { 'SKILL.md': text('sponge', description) }), /continuation|key form/);
-  assert.equal(sourceSkillIdentity('sponge', { 'SKILL.md': text('sponge', 'Current description.\nmetadata:\n  version: "1"') }).description, 'Current description.');
+  assert.equal(sourceSkillIdentity('yaptake', { 'SKILL.md': text('yaptake', '"Write a # section."') }).description, 'Write a # section.');
+  assert.equal(sourceSkillIdentity('yaptake', { 'SKILL.md': text('yaptake', "'A user''s song.'") }).description, "A user's song.");
+  for (const files of [{ '../private': 'x', 'SKILL.md': text('yaptake') }, { 'SKILL.md': text('textmock') }, { 'SKILL.md': text('yaptake').replace('description:', 'name: yaptake\ndescription:') }, { 'SKILL.md': text('yaptake', '|') }, { 'SKILL.md': text('yaptake', 'true') }, { 'SKILL.md': text('yaptake'), 'large.md': 'x'.repeat(65536) }, { 'SKILL.md': Buffer.from([255]) }]) assert.throws(() => sourceSkillIdentity('yaptake', files));
+  for (const description of ['Current description.\n  Additional valid YAML text.', 'Current description.\n"description": Another value.', 'Current description.\n\'name\': dawn']) assert.throws(() => sourceSkillIdentity('yaptake', { 'SKILL.md': text('yaptake', description) }), /continuation|key form/);
+  assert.equal(sourceSkillIdentity('yaptake', { 'SKILL.md': text('yaptake', 'Current description.\nmetadata:\n  version: "1"') }).description, 'Current description.');
+  assert.throws(() => sourceSkillIdentity('sponge', { 'SKILL.md': text('sponge') }), /inactive/);
 });
 
 test('semantic JSON-LD and canonical identity are independent of layout and tag spelling', () => {
-  const source = sources().sponge;
+  const source = sources().yaptake;
   const app = application(source); delete app['@context']; app['@type'] = ['SoftwareApplication'];
-  const html = `<!doctype html><head><LINK HREF='https:&#47;&#47;www.skills.sh/hraness/product-skills/sponge' REL='canonical'><SCRIPT TYPE = 'APPLICATION/LD+JSON'>${JSON.stringify({ '@context': 'https://schema.org', '@graph': [{ '@type': 'WebSite', name: 'unrelated' }, app] })}</SCRIPT></head>`;
-  assert.deepEqual(verifyDirectoryPage(html, source), { url: directoryUrl('sponge'), name: 'sponge', description: source.description, publisher: 'hraness' });
-  assert.deepEqual(verifyDirectoryPage(page(source, '<section class="arbitrary-new-layout">New content</section>'), source).url, directoryUrl('sponge'));
+  const html = `<!doctype html><head><LINK HREF='https:&#47;&#47;www.skills.sh/hraness/product-skills/yaptake' REL='canonical'><SCRIPT TYPE = 'APPLICATION/LD+JSON'>${JSON.stringify({ '@context': 'https://schema.org', '@graph': [{ '@type': 'WebSite', name: 'unrelated' }, app] })}</SCRIPT></head>`;
+  assert.deepEqual(verifyDirectoryPage(html, source), { url: directoryUrl('yaptake'), name: 'yaptake', description: source.description, publisher: 'hraness' });
+  assert.deepEqual(verifyDirectoryPage(page(source, '<section class="arbitrary-new-layout">New content</section>'), source).url, directoryUrl('yaptake'));
 });
 
 test('an HTTP200 error shell or an ambiguous or different identity is not a listing', () => {
-  const source = sources().sponge;
-  const canonical = `<link rel="canonical" href="${directoryUrl('sponge')}">`;
+  const source = sources().yaptake;
+  const canonical = `<link rel="canonical" href="${directoryUrl('yaptake')}">`;
   assert.throws(() => verifyDirectoryPage(canonical + script({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Skills' }), source), /Missing/);
   for (const change of [{ name: 'dawn' }, { url: directoryUrl('dawn') }, { description: 'Different text.' }, { '@context': 'https://attacker.invalid' }, { publisher: { '@type': 'Organization', name: 'another-owner', url: 'https://www.skills.sh/hraness' } }]) assert.throws(() => verifyDirectoryPage(canonical + script({ ...application(source), ...change }), source));
   assert.throws(() => verifyDirectoryPage(page(source) + canonical, source), /ambiguous/);
   assert.throws(() => verifyDirectoryPage(page(source) + script(application(source)), source), /ambiguous/);
   assert.throws(() => verifyDirectoryPage(page(source).replace('rel="canonical"', 'rel="canonical" rel="canonical"'), source), /Duplicate metadata/);
-  assert.throws(() => verifyDirectoryPage(page(source).replace('"name":"sponge"', '"name":"wrong","name":"sponge"'), source), /Duplicate JSON/);
+  assert.throws(() => verifyDirectoryPage(page(source).replace('"name":"yaptake"', '"name":"wrong","name":"yaptake"'), source), /Duplicate JSON/);
 });
 
 test('comments, inert elements and opaque JavaScript cannot supply structured listing data', () => {
-  const source = sources().sponge; const canonical = `<link rel="canonical" href="${directoryUrl('sponge')}">`; const payload = script(application(source));
+  const source = sources().yaptake; const canonical = `<link rel="canonical" href="${directoryUrl('yaptake')}">`; const payload = script(application(source));
   const wrappers = [`<!--${payload}-->`, `<template><template>${payload}</template></template>`, `<textarea>${payload}</textarea>`, `<style>${payload}</style>`, `<noscript>${payload}</noscript>`, `<svg>${payload}</svg>`, `<script>const data = ${JSON.stringify(payload).replaceAll('</script>', '<\\/script>')};</script>`];
   for (const wrapped of wrappers) assert.throws(() => verifyDirectoryPage(canonical + wrapped, source), /Missing/);
   assert.throws(() => verifyDirectoryPage(canonical + `<template/>${payload}`, source), /Unclosed inert/);
@@ -129,7 +130,7 @@ test('all reads settle before a failed batch preserves the previous records', as
   const current = sources(); const previous = records(); const before = structuredClone(previous); const completed = [];
   await assert.rejects(observeDirectories(previous, current, { now, fetchImpl: async (url) => {
     const id = DIRECTORY_IDS.find((id) => directoryUrl(id) === url);
-    if (id === 'sponge') { completed.push(id); throw new Error('offline'); }
+    if (id === 'yaptake') { completed.push(id); throw new Error('offline'); }
     await new Promise((resolve) => setTimeout(resolve, 5)); completed.push(id); return response(url, page(current[id]));
   } }), /all selected/);
   assert.deepEqual(completed.sort(), [...DIRECTORY_IDS].sort()); assert.deepEqual(previous, before);
@@ -138,7 +139,7 @@ test('all reads settle before a failed batch preserves the previous records', as
 test('redirects, URL drift, error shells and wrong response media types preserve every record', async () => {
   const current = sources(); const previous = records(); const before = structuredClone(previous);
   for (const options of [{ status: 308 }, { redirected: true }, { url: 'https://attacker.invalid/page' }, { type: 'application/json' }]) {
-    await assert.rejects(observeDirectories(previous, current, { now, fetchImpl: async (url) => { const id = DIRECTORY_IDS.find((id) => directoryUrl(id) === url); return response(url, page(current[id]), id === 'sponge' ? options : {}); } }), /all selected/);
+    await assert.rejects(observeDirectories(previous, current, { now, fetchImpl: async (url) => { const id = DIRECTORY_IDS.find((id) => directoryUrl(id) === url); return response(url, page(current[id]), id === 'yaptake' ? options : {}); } }), /all selected/);
     assert.deepEqual(previous, before);
   }
   const shell = server(current, (body, id) => id === 'textmock' ? '<html>404</html>' : body);
@@ -147,10 +148,10 @@ test('redirects, URL drift, error shells and wrong response media types preserve
 
 test('page size, UTF-8 and structured-data limits are enforced without accepting partial success', async () => {
   const current = sources(); const previous = records();
-  for (const bad of [Buffer.alloc(1024 * 1024 + 1, 32), Buffer.from([255]), page(current.sponge) + script({ '@type': 'Other', data: 'x'.repeat(131072) })]) {
-    await assert.rejects(observeDirectories(previous, current, { now, fetchImpl: async (url) => { const id = DIRECTORY_IDS.find((id) => directoryUrl(id) === url); return response(url, id === 'sponge' ? bad : page(current[id])); } }), /all selected/);
+  for (const bad of [Buffer.alloc(1024 * 1024 + 1, 32), Buffer.from([255]), page(current.yaptake) + script({ '@type': 'Other', data: 'x'.repeat(131072) })]) {
+    await assert.rejects(observeDirectories(previous, current, { now, fetchImpl: async (url) => { const id = DIRECTORY_IDS.find((id) => directoryUrl(id) === url); return response(url, id === 'yaptake' ? bad : page(current[id])); } }), /all selected/);
   }
-  assert.throws(() => verifyDirectoryPage(page(current.sponge) + Array.from({ length: 8 }, () => script({ '@type': 'Other' })).join(''), current.sponge), /limit/);
+  assert.throws(() => verifyDirectoryPage(page(current.yaptake) + Array.from({ length: 8 }, () => script({ '@type': 'Other' })).join(''), current.yaptake), /limit/);
 });
 
 test('record validation refuses invented publication fields, partial sets, future dates and foreign URLs', async () => {
@@ -187,11 +188,12 @@ test('checkout readers refuse symlinks and keep unrelated icon or catalog fields
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('refresh keeps an archived DAWN first verification while fetching only current skills', async () => {
-  const history = { product: 'dawn', url: directoryUrl('dawn'), firstVerifiedAt: first, sourceSkillHash: 'f'.repeat(64) };
-  const previous = records(); previous.observations.unshift(history);
+test('refresh keeps archived DAWN and Sponge first verifications while fetching only current skills', async () => {
+  const dawn = { product: 'dawn', url: directoryUrl('dawn'), firstVerifiedAt: first, sourceSkillHash: 'f'.repeat(64) };
+  const sponge = { product: 'sponge', url: directoryUrl('sponge'), firstVerifiedAt: first, sourceSkillHash: 'e'.repeat(64) };
+  const previous = records(); previous.observations.unshift(dawn, sponge);
   const remote = server();
   const result = await observeDirectories(previous, sources(), { ...remote, now });
-  assert.deepEqual(result.observations.observations[0], history);
-  assert(!remote.calls.some((call) => call.url === history.url));
+  assert.deepEqual(result.observations.observations.slice(0, 2), [dawn, sponge]);
+  assert(!remote.calls.some((call) => [dawn.url, sponge.url].includes(call.url)));
 });
