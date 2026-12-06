@@ -8,8 +8,8 @@ import { refreshBehindPull, repairMissingCheck, successfulRequired } from './git
 import { deliverDependabot } from './dependabot.mjs';
 import { distributionAuthority, ownedByDistributionApp } from './authority.mjs';
 const execute = promisify(execFile);
-export const TARGETS = Object.freeze({ 'hraness/.github': 'profile/README.md', '0thernet/0thernet': 'README.md' });
-const IDENTITIES = Object.freeze({ 'hraness/.github': { repository: 1342874802, owner: 307125679 }, '0thernet/0thernet': { repository: 1342874174, owner: 894119 } });
+export const TARGETS = Object.freeze({ 'hraness/.github': 'profile/README.md', 'vaportown/.github': 'profile/README.md', '0thernet/0thernet': 'README.md', 'hraness/0thernet': 'README.md' });
+const IDENTITIES = Object.freeze({ 'hraness/.github': { repository: 1342874802, owner: 307125679 }, 'vaportown/.github': { repository: 1342874802, owner: 307125679 }, '0thernet/0thernet': { repository: 1342874174, owner: 894119 }, 'hraness/0thernet': { repository: 1342874174, owner: 894119 } });
 export const START = '<!-- hraness-products:start -->';
 export const END = '<!-- hraness-products:end -->';
 const need = (v, message) => { if (!v) throw new Error(message); };
@@ -52,7 +52,7 @@ export async function checkProfile({ repository = process.env.GITHUB_REPOSITORY,
 }
 async function gh(args) { return (await execute('gh', args, { maxBuffer: 1048576, timeout: 60000 })).stdout.trim(); }
 async function api(path) {
-  if (/^repos\/(?:hraness\/\.github|0thernet\/0thernet)\/commits\/[a-f0-9]{40}\/check-runs\?per_page=100$/.test(path)) {
+  if (/^repos\/(?:(?:hraness|vaportown)\/\.github|(?:0thernet|hraness)\/0thernet)\/commits\/[a-f0-9]{40}\/check-runs\?per_page=100$/.test(path)) {
     need(process.env.REPORT_GH_TOKEN, 'The read-only check token is required');
     return JSON.parse((await execute('gh', ['api', path], { env: { ...process.env, GH_TOKEN: process.env.REPORT_GH_TOKEN }, maxBuffer: 1048576, timeout: 60000 })).stdout);
   }
