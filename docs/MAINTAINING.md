@@ -344,8 +344,9 @@ text outside the markers alone. The action runs the shared `check` command
 against the caller's checkout and `GITHUB_REPOSITORY` identity.
 
 `actions/sync-profile` is a composite action loaded from its own pinned source.
-It supports exactly `vaportown/.github` → `profile/README.md` and
-`hraness/0thernet` → `README.md`, the repositories' current names. Each target needs one ordered, own-line pair
+It supports exactly `hraness/0thernet` → `README.md`, the repository's current
+name. The `vaportown/.github` organization profile keeps a hand-written project
+list and is no longer a target. The target needs one ordered, own-line pair
 of `<!-- hraness-products:start -->` and `<!-- hraness-products:end -->`
 markers. The action preserves every byte outside them and reads the portfolio
 facts from `https://hraness.com/portfolio.json`: the two products and the
