@@ -9,13 +9,6 @@
       "icon": "/products/dawn/icon.png"
     },
     {
-      "id": "oh",
-      "name": "OHputer",
-      "url": "https://ohputer.com",
-      "short": "Run a swarm of coding agents across your own machines.",
-      "icon": "/products/oh/icon.png"
-    },
-    {
       "id": "yaptake",
       "name": "Yaptake",
       "url": "https://yaptake.com",

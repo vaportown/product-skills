@@ -5,10 +5,6 @@
   },
   "plugins": [
     {
-      "name": "oh",
-      "source": "./plugins/oh"
-    },
-    {
       "name": "textmock",
       "source": "./plugins/textmock"
     },

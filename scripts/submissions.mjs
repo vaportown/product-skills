@@ -9,7 +9,7 @@ import { parseUnique } from './distribution.mjs';
 export const SUBMISSIONS_FILE = 'catalog/submissions.json';
 export const SUBMISSIONS_INDEX = 'docs/SUBMISSIONS.md';
 const ids = ['dawn', 'sponge', 'textmock', 'yaptake'];
-const archivedNames = Object.freeze({ dawn: 'DAWN', sponge: 'Sponge' });
+const archivedNames = Object.freeze({ dawn: 'DAWN', sponge: 'Sponge', oh: 'OHputer' });
 const activeSearches = ids.filter((id) => !Object.hasOwn(archivedNames, id));
 const apiOrigin = 'https://api.github.com';
 const need = (value, message) => { if (!value) throw new Error(message); };

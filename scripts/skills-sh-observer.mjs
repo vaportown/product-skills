@@ -6,7 +6,7 @@ import { parseUnique } from './distribution.mjs';
 
 const archivedIds = ['dawn', 'sponge'];
 const established = ['textmock', 'yaptake'];
-export const DIRECTORY_IDS = Object.freeze([...established, 'oh']);
+export const DIRECTORY_IDS = Object.freeze([...established]);
 // Preserve the original DAWN and Sponge observations after withdrawing their source skills.
 const recordedIds = [...archivedIds, ...DIRECTORY_IDS];
 export const DIRECTORY_FILE = 'catalog/directory-observations.json';
@@ -202,8 +202,7 @@ export async function observeDirectories(previous, sources, { fetchImpl = fetch,
   for (const id of DIRECTORY_IDS) need(sources[id]?.name === id && exact(sources[id], ['name', 'description', 'sourceSkillHash']) && validText(sources[id].description) && validHash(sources[id].sourceSkillHash), 'Invalid expected skill identity');
   const results = await Promise.allSettled(DIRECTORY_IDS.map(async (id) => verifyDirectoryPage(await directoryPage(id, fetchImpl), sources[id])));
   const pending = DIRECTORY_IDS.filter((_, index) => results[index].status === 'rejected');
-  const alreadyObserved = new Set(previous.observations.map((row) => row.product));
-  need(pending.every((id) => id === 'oh' && !alreadyObserved.has(id)), 'Not all selected directory listings verified; prior records must be preserved');
+  need(!pending.length, 'Not all selected directory listings verified; prior records must be preserved');
   const verified = DIRECTORY_IDS.filter((id) => !pending.includes(id));
   const completedAt = now(); need(Number.isFinite(startedAt) && Number.isFinite(completedAt) && completedAt >= startedAt, 'Directory check clock moved backward');
   const observedAt = new Date(completedAt).toISOString(); const clock = () => completedAt;

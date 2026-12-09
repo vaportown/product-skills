@@ -4,7 +4,6 @@ Skills for working with [Hraness](https://hraness.com) products from a coding ag
 
 ## Product packages
 
-- [OHputer](plugins/oh/README.md): Run a swarm of coding agents across your own machines.
 - [Textmock](plugins/textmock/README.md): iMessage mockups.
 - [Yaptake](plugins/yaptake/README.md): Edit video by transcript on your Mac.
 
@@ -20,7 +19,6 @@ A package available here may still be awaiting directory review or host testing.
 
 ## Product pages
 
-- [OHputer](https://ohputer.com): Run a swarm of coding agents across your own machines.
 - [Yaptake](https://yaptake.com): Edit video by transcript on your Mac.
 - [Textmock](https://textmock.com): iMessage mockups.
 

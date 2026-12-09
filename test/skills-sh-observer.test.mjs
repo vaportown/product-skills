@@ -35,18 +35,13 @@ test('public first-verification evidence preserves the observed date and only pu
   assert(!/\/Users\/|\/private\/|file:|PRIVATE KEY|userConfig|npm-cache|config\.toml/.test(raw));
 });
 
-test('OH awaits listing evidence while earlier directory observations remain available', async () => {
+test('every selected listing must verify before observations change', async () => {
   const prior = records();
-  prior.observations = prior.observations.filter((row) => row.product !== 'oh');
-  const remote = server(sources(), (html, id) => id === 'oh' ? script({ '@type': 'WebSite' }) : html);
-  const pending = await observeDirectories(prior, sources(), { ...remote, now });
-  assert.deepEqual(pending.report.pendingProducts, ['oh']);
-  assert.equal(pending.report.status, 'pending');
-  assert.deepEqual(pending.observations, prior);
+  const remote = server(sources(), (html, id) => id === 'textmock' ? script({ '@type': 'WebSite' }) : html);
+  await assert.rejects(observeDirectories(prior, sources(), { ...remote, now }), /prior records/);
   const verified = await observeDirectories(prior, sources(), { ...server(), now });
-  assert(verified.observations.observations.some((row) => row.product === 'oh'));
-  assert.equal(verified.report.status, 'verified');
-  await assert.rejects(observeDirectories(verified.observations, sources(), { ...remote, now }), /prior records/);
+  assert.equal(verified.report.status, 'verified'); assert.deepEqual(verified.report.products, DIRECTORY_IDS);
+  assert(!DIRECTORY_IDS.includes('oh'));
 });
 
 test('source hashes include every selected skill file and parse the owned scalar frontmatter', () => {

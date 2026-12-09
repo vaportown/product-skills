@@ -4,8 +4,8 @@ The [directory observations](../catalog/directory-observations.json) record when
 Dawn, Sponge, Textmock and Yaptake were first verified on skills.sh. They describe
 listing presence. Historical records remain after withdrawal of DAWN’s desktop
 skill on 23 November 2026 and Sponge’s retirement on 5 December 2026. The
-observer checks Textmock, Yaptake and OH, and adds OH’s first verification once
-its listing matches.
+observer checks Textmock and Yaptake. OH, retired on 9 December 2026, never had
+a verified listing.
 
 `firstVerifiedAt` is the time of our first complete, successful check of the four
 listings. The initial date comes from the
@@ -29,7 +29,7 @@ node scripts/skills-sh-observer.mjs observe
 node scripts/distribution.mjs record-directories
 ```
 
-`check` validates the saved records. `observe` reads the three current public
+`check` validates the saved records. `observe` reads the two current public
 URLs and prints proposed records and a check report. It does not write files,
 install skills or send install telemetry.
 
@@ -44,9 +44,7 @@ expected skill name, URL, current frontmatter description and Hraness publisher
 identity. It ignores layout, counters, badges and React data. An HTTP 200 error
 page containing only generic `WebSite` metadata cannot establish a listing.
 
-Previously verified listings must all verify before the reader returns an
-update. Before OH has a verified listing, a missing OH record appears as pending
-in the report. Requests
+Both listings must verify before the reader returns an update. Requests
 carry no credentials, follow no redirects and have time and size limits. A
 failed or changed response leaves the saved records available for the caller
 to preserve. A successful unchanged check produces identical records, so a
@@ -76,18 +74,17 @@ successful presence check without inventing a new directory publication date.
 ## Consume the records
 
 `observeDirectories(previous, sources, options)` returns a proposed record and
-a report after all three reads finish. `readDirectorySources(root)`
+a report after both reads finish. `readDirectorySources(root)`
 builds the expected identities from regular UTF-8 checkout files. The selected
 frontmatter uses one-line scalar `name` and `description` fields; unsupported
 YAML forms fail the check.
 
 The daily product refresh and the scheduled or main-check publisher run the
-reader before proposing an App-owned protected update. Previously verified
-listings must verify before the observation file changes. A failed check keeps the
+reader before proposing an App-owned protected update. Both listings must
+verify before the observation file changes. A failed check keeps the
 last good records, including a successful observation already waiting in an
 open proposal. Other verified product or publication updates can still be
-proposed. The workflow report lists OH as pending until its first successful
-check. After that, a failed check for OH fails the directory step.
+proposed; the final workflow step reports the failed directory check.
 
 Existing proposals use `mergePendingDirectoryObservations` to preserve committed
 first verification dates and the earlier of concurrent, uncommitted observations.

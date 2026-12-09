@@ -1,17 +1,6 @@
 {
   "schemaVersion": 1,
   "products": {
-    "oh": {
-      "version": "0.1.8",
-      "contentHash": "c5ef29eaaf0baa45932aee991ec71706cfabc5f27fb9cba20baa5754c4259098",
-      "artifactHash": "f893c53e85176fb3403b6c38cdf2a28aca89602a40a9ce0297e76d9d4a508078",
-      "github": "release_required",
-      "skillsSh": "listing_verification_required",
-      "skillsShFirstVerifiedAt": null,
-      "chatgpt": "review_required",
-      "claude": "review_required",
-      "cursor": "review_required"
-    },
     "textmock": {
       "version": "0.1.4",
       "contentHash": "3703fdee67b22acc20dd8151b311e269b121ebda9f80885bbb75b73c17b0ad71",

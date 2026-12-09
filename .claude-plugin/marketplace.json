@@ -5,12 +5,6 @@
   },
   "plugins": [
     {
-      "name": "oh",
-      "source": "./plugins/oh",
-      "description": "A Mac workspace for swarmriding with Claude Code and Codex. Split work across sessions, answer an agent’s question and see token usage on your machines.",
-      "version": "0.1.8"
-    },
-    {
       "name": "textmock",
       "source": "./plugins/textmock",
       "description": "Make iMessage-style conversations and save them as images or videos.",

@@ -5,8 +5,8 @@ the selected products' `/integrations/PRODUCT.json` bundles. It checks changed
 inputs against each product's installation and selected-file requirements.
 Run `npm run check` and review the resulting pull request before merging it.
 
-Yaptake and OH are checked against their admitted release records and Sparkle
-appcasts, including version, build, platform, archive address, checksum and
+Yaptake is checked against its admitted release record and Sparkle
+appcast, including version, build, platform, archive address, checksum and
 signature consistency. A source that refers to an unpublished runtime waits; the
 previous admitted package is preserved. These checks do not run a native app or
 establish live host compatibility.
@@ -18,7 +18,8 @@ also places it inside each skill directory so standalone skill installers includ
 it. Downloaded code is compared as text; these checks do not execute it.
 
 The DAWN desktop skill and its sample score were withdrawn on 23 November
-2026, and Sponge was retired on 5 December 2026. Earlier release versions,
+2026, Sponge was retired on 5 December 2026, and OH was retired on 9 December
+2026. Earlier release versions,
 registry listings and directory submissions are recorded in the
 [submission history](SUBMISSIONS.md).
 
@@ -28,22 +29,12 @@ directory. Portable Agent Plugins metadata and Claude, Cursor and OpenAI
 overlays refer to the same files. The local command must already be installed.
 MCP configuration is included only when the product declares that interface.
 
-OH moved from `https://oh.computer` to `https://ohputer.com` on 23 November
-2026. The old origin redirects most addresses permanently to the same path on
-the new one. The files that installed apps, older records and earlier tooling
-releases fetch there answer directly, among them the appcast, the release
-record, the release archives and the integration bundle. `PRODUCTS` names each
-product's current origin and `LEGACY_ORIGINS` its earlier one. Records from
-outside this repository may still name `oh.computer`: OH's integration bundle
-and release record, its bundled skill and README, the portfolio and the Homebrew
-cask and catalog. Each check accepts either origin and nothing else, so `www.`
-hosts stay refused. Addresses that one record pairs must agree: the product,
-install and agent guide addresses share an origin, and the appcast enclosure
-must equal the release archive address. Reconcile reads every OH source on
-`ohputer.com`; a guide named on `oh.computer` is read at the same path there,
-and redirects stay refused. Generated metadata, such as plugin homepages,
-website addresses, listing links and the root README, links the current origin.
-The bundled skill, README and runtime record stay as the product wrote them.
+`PRODUCTS` names each product's current origin. `LEGACY_ORIGINS` can name an
+earlier origin that outside records still use after a product moves; no current
+product has one. Each check accepts those origins and nothing else, so `www.`
+hosts stay refused. Generated metadata, such as plugin homepages, website
+addresses, listing links and the root README, links the current origin. The
+bundled skill, README and runtime record stay as the product wrote them.
 
 ## Check and package a change
 
@@ -139,7 +130,7 @@ verified before a store publication can be recorded.
 
 skills.sh listing presence has a separate
 [observation record](DIRECTORY_OBSERVATIONS.md). The daily refresh and normal
-publisher verify the three canonical pages without credentials or install
+publisher verify the two canonical pages without credentials or install
 telemetry. `firstVerifiedAt` records our first successful check, not a publisher
 timestamp. Package status follows the selected skill folder's hash independently
 of ZIP and icon revisions. A pending read preserves previous observations and
@@ -168,9 +159,9 @@ observer uses the registry's [public API schema](https://registry.modelcontextpr
 including `include_deleted=true` when checking a version. A successful empty
 result records no publication.
 
-The publisher observes the Yaptake and OH casks and the OH Router formula in
+The publisher observes the Yaptake cask in
 [`hraness/homebrew-tap`](https://github.com/hraness/homebrew-tap). Each cask
-version and build and each formula release version have a permanent ID. The
+version and build has a permanent ID. The
 link identifies the commit that first published the package on main. The
 publication time comes from the merged pull request.
 
@@ -182,22 +173,14 @@ accepted archive name. Yaptake archives finalized from 2026-11-16 are named
 text and refuses unknown hooks. Comments, whitespace and presentation prose do
 not change the content hash. A changed archive or guard for an existing
 version/build stops observation; formatting changes and reverts preserve the
-first record. The OH cask accepts the original command link and its removal
-for the same signed app archive. The OH Router formula must install its three
-commands from the archives in the formula catalog. OH archives, homepage and appcast
-guard may name either OH origin; the homepage and guard share one. The OH
-content hash uses the `oh.computer` archive address it was first recorded with,
-so a cask that only changes origin keeps its identity. OH Router archives share
-one home, `https://ohrouter.com` or `https://ohputer.com/router`, and its
-homepage may name either. Its content hash uses the `ohrouter.com` addresses,
-so a formula that only changes home keeps its identity. New entries need
-`Required` and the matching cask or formula installation checks from the
-same `ci.yml` run on main.
+first record. New entries need `Required` and the matching cask installation
+check from the same `ci.yml` run on main. The tap removed the OH cask and the
+OH Router formula on 8 December 2026. Their recorded publications stay in the
+ledger, and none can be added.
 
 `node scripts/distribution.mjs record-homebrew` prepares the ledger and
-`catalog/homebrew-observation.json` together. The Yaptake and OH cursors follow
-first-parent tap main history independently, in oldest-first batches. The OH
-cursor starts before the first OH cask and OH Router formula merged. A successful central publication
+`catalog/homebrew-observation.json` together. The cursor follows first-parent
+tap main history in oldest-first batches. A successful central publication
 PR triggers the next normal publisher run, which can drain more missed updates.
 An unchanged tap needs only two public reads. History and comparison inventories
 must be complete within the read bounds; each batch finishes its source checks
@@ -365,12 +348,12 @@ It supports exactly `hraness/.github` → `profile/README.md` and
 `0thernet/0thernet` → `README.md`. Each target needs one ordered, own-line pair
 of `<!-- hraness-products:start -->` and `<!-- hraness-products:end -->`
 markers. The action preserves every byte outside them and reads the portfolio
-facts from `https://hraness.com/portfolio.json`: the three products and the
+facts from `https://hraness.com/portfolio.json`: the two products and the
 profile-only entries in `PROFILE_ONLY`. It checks each entry's id, address and
 icon path, and shows its name and line as the portfolio states them, so a
-renamed product needs no change in this repository. The portfolio may list OH on
-`ohputer.com` or `oh.computer`. Earlier tooling releases accept only
-`oh.computer`, so move the profile pins before the portfolio switches. Newly introduced
+renamed product needs no change in this repository. The portfolio no longer
+lists OH. Earlier tooling releases require it, so move the profile pins to a
+release from this change before the portfolio drops it. Newly introduced
 destinations must answer before it proposes a README change.
 
 The caller pins the action to the source SHA of its verified immutable SemVer

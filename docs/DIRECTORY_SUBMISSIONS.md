@@ -2,7 +2,8 @@
 
 Check the [submission index](SUBMISSIONS.md) for prior proposals, verified listings
 and saved collection searches before starting another submission. The DAWN desktop
-skill was withdrawn on 23 November 2026, and Sponge was retired on 5 December 2026.
+skill was withdrawn on 23 November 2026, Sponge was retired on 5 December 2026,
+and OH was retired on 9 December 2026.
 
 Each product is a separate plugin in this repository's `hraness-products`
 marketplace. Its generated README contains install commands and product setup;
@@ -12,13 +13,12 @@ listed separately from the integration version.
 
 | Product | Source path and setup |
 | --- | --- |
-| OH | [`plugins/oh`](../plugins/oh/README.md) |
 | Yaptake | [`plugins/yaptake`](../plugins/yaptake/README.md) |
 | Textmock | [`plugins/textmock`](../plugins/textmock/README.md) |
 
 The MIT license covers the selected skills, helpers and integration files.
 Product applications have their own licenses and access requirements.
-Yaptake and OH require their Mac apps. Textmock includes a local link helper;
+Yaptake requires its Mac app. Textmock includes a local link helper;
 editing and export happen in the product. Installing a plugin does not install
 an application or grant an account.
 
@@ -41,7 +41,6 @@ Check the portable files with the official
 Claude Code installation, check each product before submission:
 
 ```sh
-claude plugin validate --strict --profile directory --json plugins/oh
 claude plugin validate --strict --profile directory --json plugins/yaptake
 claude plugin validate --strict --profile directory --json plugins/textmock
 ```
@@ -59,7 +58,7 @@ needs project-owner access or Apps Management Write and a verified individual or
 business identity. Check the current console for account eligibility before
 starting a submission.
 
-These skills require a local executor. For OH and Textmock, use the [desktop-only flow](https://developers.openai.com/plugins/deploy/desktop-only).
+These skills require a local executor. For Textmock, use the [desktop-only flow](https://developers.openai.com/plugins/deploy/desktop-only).
 Yaptake configures a local stdio MCP server. Public local-MCP
 submissions currently require an approved partner organization and an allowlist
 arranged through an OpenAI representative. Confirm acceptance of its separately
