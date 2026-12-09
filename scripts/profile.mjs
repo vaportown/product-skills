@@ -8,8 +8,8 @@ import { refreshBehindPull, repairMissingCheck, successfulRequired } from './git
 import { deliverDependabot } from './dependabot.mjs';
 import { distributionAuthority, ownedByDistributionApp } from './authority.mjs';
 const execute = promisify(execFile);
-export const TARGETS = Object.freeze({ 'hraness/.github': 'profile/README.md', 'vaportown/.github': 'profile/README.md', '0thernet/0thernet': 'README.md', 'hraness/0thernet': 'README.md' });
-const IDENTITIES = Object.freeze({ 'hraness/.github': { repository: 1342874802, owner: 307125679 }, 'vaportown/.github': { repository: 1342874802, owner: 307125679 }, '0thernet/0thernet': { repository: 1342874174, owner: 894119 }, 'hraness/0thernet': { repository: 1342874174, owner: 894119 } });
+export const TARGETS = Object.freeze({ '0thernet/0thernet': 'README.md', 'hraness/0thernet': 'README.md' });
+const IDENTITIES = Object.freeze({ '0thernet/0thernet': { repository: 1342874174, owner: 894119 }, 'hraness/0thernet': { repository: 1342874174, owner: 894119 } });
 export const START = '<!-- hraness-products:start -->';
 export const END = '<!-- hraness-products:end -->';
 const need = (v, message) => { if (!v) throw new Error(message); };
@@ -39,7 +39,7 @@ export async function refreshProfile(readme, portfolio, { fetchImpl = fetch } = 
   return { changed: true, readme: rendered };
 }
 export async function checkProfile({ repository = process.env.GITHUB_REPOSITORY, root = process.cwd(), fetchImpl = fetch } = {}) {
-  need(Object.hasOwn(TARGETS, repository), 'Only the two authorized profile repositories are supported');
+  need(Object.hasOwn(TARGETS, repository), 'Only the authorized profile repository is supported');
   const path = TARGETS[repository]; const file = join(root, path);
   for (const parent of new Set([root, dirname(file)])) { const info = await lstat(parent); need(info.isDirectory() && !info.isSymbolicLink(), 'The profile directory must be regular'); }
   const info = await lstat(file); need(info.isFile() && !info.isSymbolicLink() && info.size <= 262144, 'The profile README must be a bounded regular file');
@@ -52,7 +52,7 @@ export async function checkProfile({ repository = process.env.GITHUB_REPOSITORY,
 }
 async function gh(args) { return (await execute('gh', args, { maxBuffer: 1048576, timeout: 60000 })).stdout.trim(); }
 async function api(path) {
-  if (/^repos\/(?:(?:hraness|vaportown)\/\.github|(?:0thernet|hraness)\/0thernet)\/commits\/[a-f0-9]{40}\/check-runs\?per_page=100$/.test(path)) {
+  if (/^repos\/(?:0thernet|hraness)\/0thernet\/commits\/[a-f0-9]{40}\/check-runs\?per_page=100$/.test(path)) {
     need(process.env.REPORT_GH_TOKEN, 'The read-only check token is required');
     return JSON.parse((await execute('gh', ['api', path], { env: { ...process.env, GH_TOKEN: process.env.REPORT_GH_TOKEN }, maxBuffer: 1048576, timeout: 60000 })).stdout);
   }
@@ -60,7 +60,7 @@ async function api(path) {
 }
 async function git(args) { return (await execute('git', ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', ...args], { maxBuffer: 1048576, timeout: 60000 })).stdout.trim(); }
 export async function profileIdentity({ env = process.env, read = api } = {}) {
-  const repo = env.GITHUB_REPOSITORY; need(Object.hasOwn(TARGETS, repo) && env.GH_TOKEN, 'Only the two authorized profile repositories are supported');
+  const repo = env.GITHUB_REPOSITORY; need(Object.hasOwn(TARGETS, repo) && env.GH_TOKEN, 'Only the authorized profile repository is supported');
   const live = await read(`repos/${repo}`); const expected = IDENTITIES[repo];
   need(live.full_name === repo && live.id === expected.repository && live.owner?.id === expected.owner && live.private === false && live.default_branch === 'main', 'Profile repository or default branch identity mismatch'); return repo;
 }

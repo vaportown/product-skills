@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, mkdtemp, mkdir, symlink, rm, writeFile } from 'node:fs/promises';
+import { readFile, mkdtemp, symlink, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { END, START, TARGETS, assertProfileChange, checkProfile, profileIdentity, renderProfile, refreshProfile } from '../scripts/profile.mjs';
 import { PRODUCTS, writeRendered } from '../scripts/distribution.mjs';
 // The four products' facts. The committed catalog may also list profile-only entries.
@@ -78,16 +78,16 @@ test('the read-only profile check follows public facts and preserves personal te
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 test('profile checks reject missing markers, invalid public facts and unavailable canonical data', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'product-profile-facts-')); const path = join(root, 'profile/README.md');
+  const root = await mkdtemp(join(tmpdir(), 'product-profile-facts-')); const path = join(root, 'README.md');
   const fetchImpl = async () => new Response(JSON.stringify(portfolio));
   try {
-    await mkdir(dirname(path), { recursive: true }); await writeFile(path, 'A README without its product markers.\n');
-    await assert.rejects(checkProfile({ repository: 'hraness/.github', root, fetchImpl }), /markers/);
+    await writeFile(path, 'A README without its product markers.\n');
+    await assert.rejects(checkProfile({ repository: 'hraness/0thernet', root, fetchImpl }), /markers/);
     await writeFile(path, renderProfile(`${START}\n${END}\n`, portfolio));
     const unsafe = structuredClone(portfolio); unsafe.projects[0].url = 'https://example.test/private';
-    await assert.rejects(checkProfile({ repository: 'hraness/.github', root, fetchImpl: async () => new Response(JSON.stringify(unsafe)) }), /identity/);
-    await assert.rejects(checkProfile({ repository: 'hraness/.github', root, fetchImpl: async () => new Response(null, { status: 503 }) }), /503/);
-    await writeFile(path, Buffer.from([255])); await assert.rejects(checkProfile({ repository: 'hraness/.github', root, fetchImpl }), /encoded data/);
+    await assert.rejects(checkProfile({ repository: 'hraness/0thernet', root, fetchImpl: async () => new Response(JSON.stringify(unsafe)) }), /identity/);
+    await assert.rejects(checkProfile({ repository: 'hraness/0thernet', root, fetchImpl: async () => new Response(null, { status: 503 }) }), /503/);
+    await writeFile(path, Buffer.from([255])); await assert.rejects(checkProfile({ repository: 'hraness/0thernet', root, fetchImpl }), /encoded data/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 test('profile checks refuse a symlinked README or profile directory', async () => {
@@ -97,12 +97,12 @@ test('profile checks refuse a symlinked README or profile directory', async () =
     await writeFile(join(outside, 'README.md'), renderProfile(`${START}\n${END}\n`, portfolio));
     await symlink(join(outside, 'README.md'), join(root, 'README.md'));
     await assert.rejects(checkProfile({ repository: '0thernet/0thernet', root, fetchImpl }), /regular file/);
-    await symlink(outside, join(root, 'profile'));
-    await assert.rejects(checkProfile({ repository: 'hraness/.github', root, fetchImpl }), /directory must be regular/);
+    await symlink(outside, join(root, 'linked'));
+    await assert.rejects(checkProfile({ repository: 'hraness/0thernet', root: join(root, 'linked'), fetchImpl }), /directory must be regular/);
   } finally { await rm(root, { recursive: true, force: true }); await rm(outside, { recursive: true, force: true }); }
 });
 test('profile writes require the exact public repository, owner and current default main', async () => {
-  for (const [repository, id, owner] of [['hraness/.github', 1342874802, 307125679], ['vaportown/.github', 1342874802, 307125679], ['0thernet/0thernet', 1342874174, 894119], ['hraness/0thernet', 1342874174, 894119]]) {
+  for (const [repository, id, owner] of [['0thernet/0thernet', 1342874174, 894119], ['hraness/0thernet', 1342874174, 894119]]) {
     const env = { GITHUB_REPOSITORY: repository, GH_TOKEN: 'synthetic-app-token' };
     const metadata = { id, full_name: repository, owner: { id: owner }, private: false, default_branch: 'main' };
     const read = async (path) => { assert.equal(path, `repos/${repository}`); return metadata; };
@@ -114,6 +114,7 @@ test('profile writes require the exact public repository, owner and current defa
 test('the sync action admits the profile repositories by their current names', async () => {
   const action = await readFile(new URL('../actions/sync-profile/action.yml', import.meta.url), 'utf8');
   const allowed = action.match(/case "\$GITHUB_REPOSITORY" in ([^)]+)\)/)[1].split('|');
-  assert.deepEqual(allowed, ['vaportown/.github', 'hraness/0thernet']);
+  assert.deepEqual(allowed, ['hraness/0thernet']);
+  for (const retired of ['vaportown/.github', 'hraness/.github']) assert(!Object.hasOwn(TARGETS, retired), retired);
   for (const repository of allowed) assert(Object.hasOwn(TARGETS, repository), repository);
 });
