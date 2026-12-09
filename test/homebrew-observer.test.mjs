@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HOMEBREW_TAP as TAP, homebrewPublicationId, homebrewPublicationUrl, validateLedger, main } from '../scripts/distribution.mjs';
-import { homebrewContentHash, initialHomebrewCursor, validateHomebrewCursor, readHomebrewCursor, observeHomebrew, mergePendingHomebrewCursor, publicTapJSON, routerFormulaContentHash } from '../scripts/homebrew-observer.mjs';
+import { HOMEBREW_TAP as TAP, appendPublications, homebrewPublicationId, homebrewPublicationUrl, validateLedger, main } from '../scripts/distribution.mjs';
+import { homebrewContentHash, initialHomebrewCursor, validateHomebrewCursor, readHomebrewCursor, observeHomebrew, mergePendingHomebrewCursor, publicTapJSON } from '../scripts/homebrew-observer.mjs';
 import { mergePendingPublications } from '../scripts/refresh.mjs';
 import { validateUpdateFiles } from '../scripts/github.mjs';
 
@@ -175,41 +175,12 @@ test('the CLI persists ledger and cursor together and preserves both plus render
   const outside = join(root, 'outside.json'); await writeFile(outside, JSON.stringify(initialHomebrewCursor())); await rm(join(root, TAP.cursor)); await symlink(outside, join(root, TAP.cursor)); await assert.rejects(readHomebrewCursor(root), /regular/);
 });
 
-const recordedHash = async (id) => JSON.parse(await readFile(new URL('../publication-ledger.json', import.meta.url), 'utf8')).publications.find((entry) => entry.id === id).contentHash;
-
-test('the OH cask keeps one identity on oh.computer or ohputer.com and refuses other hosts', async () => {
-  const template = await readFile(new URL('./fixtures/oh-homebrew.rb', import.meta.url), 'utf8');
-  // The tap's actual 0.2.11 build 19 record, first published with oh.computer addresses.
-  const sha256 = 'a6c068937475d2a3a68e12a660aed125085901dd5f9dbdd36a644894964b7b06';
-  const ohRecord = (origin) => ({ schemaVersion: 1, product: 'oh', version: '0.2.11', build: '19', url: `${origin}/downloads/${sha256}/OH-0.2.11.zip`, sha256, length: 11541901, architecture: 'arm64', minimumMacOS: '15.0', edSignature: '5GKsJCKdBBoTwekMf1nP4ZrPjGUwIptNDGYxy6MqXiQya8ydfr0PFnM6Tkac9HT/Sq4Yk7QSta2tWz2J7f+zDQ==' });
-  const ohCask = (origin, site = origin) => template.replaceAll('__VERSION__', '0.2.11').replaceAll('__BUILD__', '19').replaceAll('__SHA__', sha256).replaceAll('__ORIGIN__', origin).replaceAll('__SITE__', site);
-  const legacy = 'https://oh.computer'; const current = 'https://ohputer.com'; const recorded = await recordedHash('oh-homebrew-0-2-11-19');
-  assert.equal(homebrewContentHash(ohRecord(legacy), ohCask(legacy)), recorded);
-  // The archive address follows OH's release record; the homepage and appcast guard follow the tap's template.
-  for (const [archive, site] of [[current, legacy], [legacy, current], [current, current]]) assert.equal(homebrewContentHash(ohRecord(archive), ohCask(archive, site)), recorded, `${archive} ${site}`);
-  assert.throws(() => homebrewContentHash(ohRecord(legacy), ohCask(current, legacy)), /differs from its archive/);
-  assert.throws(() => homebrewContentHash(ohRecord(legacy), ohCask(legacy).replace(`homepage "${legacy}/"`, `homepage "${current}/"`)), /presentation/);
-  for (const host of ['https://www.ohputer.com', 'https://www.oh.computer', 'https://ohputer.com.example.test', 'http://ohputer.com']) {
-    assert.throws(() => homebrewContentHash(ohRecord(host), ohCask(host, legacy)), /archive or platform identity/, host);
-    assert.throws(() => homebrewContentHash(ohRecord(legacy), ohCask(legacy, host)), /update guard/, host);
+test('the retired OH cask and OH Router formula keep their recorded publications and gain no new ones', async () => {
+  const ledger = validateLedger(JSON.parse(await readFile(new URL('../publication-ledger.json', import.meta.url), 'utf8')));
+  for (const product of ['oh', 'oh-router']) {
+    const previous = ledger.publications.find((entry) => entry.product === product && entry.channel === 'homebrew'); assert(previous, product);
+    assert.throws(() => appendPublications(ledger, [{ ...previous, id: `${previous.id}-future` }]), /withdrawn/, product);
   }
-});
-
-test('the OH Router formula accepts ohrouter.com or ohputer.com/router archives and keeps recorded identities', async () => {
-  const formula = await readFile(new URL('./fixtures/oh-router-homebrew.rb', import.meta.url), 'utf8');
-  // The tap's actual 0.1.9 catalog, first published with ohrouter.com archives.
-  const targets = { 'aarch64-apple-darwin': '4010a9b36cff7f7d5d5ca494ad4656da1b3e00e6bf1de7668a0bd6b998ccc6bb', 'x86_64-apple-darwin': 'fff3b7e223d919a2e7a567a21ccab2c5e65df39a6dde62099f4838f396ddaf26', 'x86_64-unknown-linux-gnu': '25dc284fcb2f0583e415a1c140df34572668b53550c34b3e967fb8cf84a2be33', 'aarch64-unknown-linux-musl': '1023c9635999f17b2fe118106d340c512bb439b01f855f0618c7b043c941d98d' };
-  const routerRecord = (home, override = {}) => ({ schemaVersion: 1, product: 'oh-router', version: '0.1.9', targets: Object.fromEntries(Object.entries(targets).map(([target, sha256]) => [target, { sha256, url: `${override[target] ?? home}/downloads/${sha256}/oh-router-v0.1.9-${target}.tar.gz` }])) });
-  const routerFormula = (home, homepage = home) => formula.replaceAll('https://ohrouter.com/downloads/', `${home}/downloads/`).replace('homepage "https://ohrouter.com"', `homepage "${homepage}"`);
-  const old = 'https://ohrouter.com'; const current = 'https://ohputer.com/router'; const recorded = await recordedHash('oh-router-homebrew-0-1-9');
-  assert.equal(routerFormulaContentHash(routerRecord(old), routerFormula(old)), recorded);
-  // hraness/homebrew-tap#50 moved the homepage before the archives.
-  assert.equal(routerFormulaContentHash(routerRecord(old), routerFormula(old, current)), recorded);
-  // The same archives on the new home keep the version's recorded identity.
-  for (const homepage of [current, old]) assert.equal(routerFormulaContentHash(routerRecord(current), routerFormula(current, homepage)), recorded, homepage);
-  const mixed = routerRecord(current, { 'x86_64-unknown-linux-gnu': old });
-  assert.throws(() => routerFormulaContentHash(mixed, routerFormula(current).replace(`${current}/downloads/${targets['x86_64-unknown-linux-gnu']}`, `${old}/downloads/${targets['x86_64-unknown-linux-gnu']}`)), /archive identity/);
-  for (const home of ['https://www.ohputer.com/router', 'https://ohputer.com', 'https://ohputer.com/router/extra', 'https://www.ohrouter.com', 'http://ohrouter.com']) assert.throws(() => routerFormulaContentHash(routerRecord(home), routerFormula(home)), /archive identity/, home);
-  for (const homepage of ['https://www.ohputer.com/router', 'https://ohputer.com', 'https://ohputer.com/router/', 'https://oh.computer']) assert.throws(() => routerFormulaContentHash(routerRecord(old), routerFormula(old, homepage)), /differs from its catalog/, homepage);
-  assert.throws(() => routerFormulaContentHash(routerRecord(old), routerFormula(current)), /differs from its catalog/);
+  assert.throws(() => validateHomebrewCursor({ ...initialHomebrewCursor(), ohThroughCommit: id('a') }));
+  assert.throws(() => homebrewContentHash({ ...record(), product: 'oh' }, cask()), /catalog fields/);
 });

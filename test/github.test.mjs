@@ -15,14 +15,14 @@ test('a product update may change every generated package file', () => {
   for (const path of ['directory/claude/textmock/README.md', 'mcpb/yaptake/manifest.json']) assert.throws(() => validateUpdateFiles('publications', [path]), path);
 });
 test('owned update branches contain only their exact generated files', () => {
-  assert.doesNotThrow(() => validateUpdateFiles('products', ['catalog/admitted.json', 'plugins/oh/skills/oh/SKILL.md', 'plugins/yaptake/.claude-plugin/plugin.json']));
+  assert.doesNotThrow(() => validateUpdateFiles('products', ['catalog/admitted.json', 'plugins/textmock/skills/textmock/SKILL.md', 'plugins/yaptake/.claude-plugin/plugin.json']));
   assert.doesNotThrow(() => validateUpdateFiles('publications', ['publication-ledger.json', 'catalog/store-status.json']));
   for (const kind of ['products', 'publications']) {
     assert.doesNotThrow(() => validateUpdateFiles(kind, ['catalog/directory-observations.json']));
     for (const path of ['catalog/directory-observations.json.bak', 'catalog/directory-verification-2026-11-14.json', 'catalog/../directory-observations.json']) assert.throws(() => validateUpdateFiles(kind, [path]));
   }
   assert.doesNotThrow(() => validateUpdateFiles('products', ['plugins/textmock/scripts/textmock-link.mjs', 'plugins/textmock/skills/textmock/scripts/textmock-link.mjs', 'skills/textmock/scripts/textmock-link.mjs']));
-  for (const path of ['scripts/distribution.mjs', '.github/workflows/check.yml', 'plugins/yaptake/skills/oh/SKILL.md', 'plugins/yaptake/../README.md', 'publication-ledger.json']) assert.throws(() => validateUpdateFiles('products', [path]));
+  for (const path of ['scripts/distribution.mjs', '.github/workflows/check.yml', 'plugins/yaptake/skills/oh/SKILL.md', 'plugins/oh/skills/oh/SKILL.md', 'bundles/oh.json', 'plugins/yaptake/../README.md', 'publication-ledger.json']) assert.throws(() => validateUpdateFiles('products', [path]));
   assert.throws(() => validateUpdateFiles('publications', ['README.md']));
   for (const path of ['plugins/yaptake/scripts/textmock-link.mjs', 'skills/textmock/scripts/unreviewed.mjs', 'bundles/dawn.json', 'bundles/sponge.json', 'skills/dawn/SKILL.md', 'skills/sponge/SKILL.md', 'plugins/sponge/README.md', 'plugins/dawn/skills/dawn/examples/morning-study.ts', 'skills/dawn/examples/morning-study.ts', 'directory/claude/dawn/README.md', 'skills/dawn/examples/private.ts', 'plugins/dawn/skills/textmock/scripts/textmock-link.mjs']) assert.throws(() => validateUpdateFiles('products', [path]));
 });

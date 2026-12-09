@@ -31,19 +31,19 @@ test('admitted icon bytes and conditional transport retain exact identity withou
   for (const change of [{ url: 'https://another.test/icon.png' }, { bytes: first.bytes + 1 }, { sha256: '0'.repeat(64) }, { base64: first.base64 + '===' }, { etag: 'bad\nheader' }, { private: true }]) assert.throws(() => listingIconBytes({ ...first, ...change }, 'yaptake'));
 });
 test('listing asset paths are closed and runtime requirements describe actual separate prerequisites', () => {
-  for (const id of ['oh', 'yaptake', 'textmock']) { assert(listingIconPath(`plugins/${id}/assets/icon.png`)); assert.equal(portfolioIconURL({ id, icon: `/products/${id}/icon.png` }), `https://hraness.com/products/${id}/icon.png`); }
+  for (const id of ['yaptake', 'textmock']) { assert(listingIconPath(`plugins/${id}/assets/icon.png`)); assert.equal(portfolioIconURL({ id, icon: `/products/${id}/icon.png` }), `https://hraness.com/products/${id}/icon.png`); }
   assert(listingIconPath('mcpb/yaptake/assets/icon.png'));
-  for (const path of ['plugins/yaptake/assets/private.png', 'plugins/yaptake/assets/../icon.png', 'skills/yaptake/assets/icon.png', 'plugins/sponge/assets/icon.png', 'mcpb/sponge/assets/icon.png', 'plugins/other/assets/icon.png']) assert.equal(listingIconPath(path), false);
+  for (const path of ['plugins/yaptake/assets/private.png', 'plugins/yaptake/assets/../icon.png', 'skills/yaptake/assets/icon.png', 'plugins/sponge/assets/icon.png', 'mcpb/sponge/assets/icon.png', 'plugins/oh/assets/icon.png', 'directory/claude/oh/assets/icon.png', 'plugins/other/assets/icon.png']) assert.equal(listingIconPath(path), false);
   const make = (runtime) => listingInterface({ product: { name: 'A product', description: 'An original product description.', url: 'https://example.test' }, runtime }, { short: 'An original subtitle.' }, true);
   const app = make({ install: { type: 'app' }, platform: { minimumVersion: '26.0' } }); assert(app.longDescription.includes('Apple silicon')); assert.equal(app.logo, './assets/icon.png'); assert.equal(app.composerIcon, app.logo); assert.deepEqual(app.capabilities, []);
   assert(make({ install: { type: 'private-release' }, bun: '>=1.3.14' }).longDescription.includes('Requires access'));
   assert(make({ install: { type: 'web' }, helper: { node: '>=24.0.0' } }).longDescription.includes('share-link helper'));
 });
 test('each generated install section names its actual product and marketplace without claiming a store listing', () => {
-  for (const id of ['oh', 'yaptake', 'textmock']) {
+  for (const id of ['yaptake', 'textmock']) {
     const text = agentInstallInstructions(id); assert(text.includes(`codex plugin add ${id}@hraness-products`)); assert(text.includes(`/plugin install ${id} --marketplace hraness/product-skills`)); assert(text.includes('team marketplace administrator')); assert(!text.includes('<owner>')); assert(text.includes('separate from public directory approval'));
   }
-  for (const id of ['unknown', 'sponge', 'dawn']) assert.throws(() => agentInstallInstructions(id));
+  for (const id of ['unknown', 'sponge', 'dawn', 'oh']) assert.throws(() => agentInstallInstructions(id));
 });
 
 const { readFile, mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');

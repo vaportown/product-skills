@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { appendPublications, digest, HOMEBREW_PACKAGES, HOMEBREW_TAP as TAP, homebrewPublicationId, homebrewPublicationUrl, parseUnique, productOrigins, validateLedger, version } from './distribution.mjs';
+import { appendPublications, digest, HOMEBREW_PACKAGES, HOMEBREW_TAP as TAP, homebrewPublicationId, homebrewPublicationUrl, parseUnique, validateLedger, version } from './distribution.mjs';
 
 const need = (value, message) => { if (!value) throw new Error(message); };
 const sha = (value) => { need(typeof value === 'string' && /^[a-f0-9]{40}$/.test(value), 'Invalid tap Git identity'); return value; };
@@ -10,12 +10,7 @@ const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value
 const prefix = `repos/${TAP.repository}`;
 export const initialHomebrewCursor = () => ({ schemaVersion: 1, repository: TAP.repository, throughCommit: null });
 export function validateHomebrewCursor(value) {
-  const fields = ['schemaVersion', 'repository', 'throughCommit'];
-  if (value && Object.hasOwn(value, 'ohThroughCommit')) {
-    fields.push('ohThroughCommit');
-    sha(value.ohThroughCommit);
-  }
-  need(exact(value, fields) && value.schemaVersion === 1 && value.repository === TAP.repository && (value.throughCommit === null || /^[a-f0-9]{40}$/.test(value.throughCommit)), 'Invalid Homebrew observation cursor'); return value;
+  need(exact(value, ['schemaVersion', 'repository', 'throughCommit']) && value.schemaVersion === 1 && value.repository === TAP.repository && (value.throughCommit === null || /^[a-f0-9]{40}$/.test(value.throughCommit)), 'Invalid Homebrew observation cursor'); return value;
 }
 export async function readHomebrewCursor(root) {
   for (const [path, directory] of [[root, true], [join(root, 'catalog'), true], [join(root, TAP.cursor), false]]) {
@@ -37,18 +32,10 @@ export async function publicTapJSON(path, { fetchImpl = fetch } = {}) {
 // 2026-11-16. Build 231, the cask's only earlier archive, keeps its name.
 const PRIVATE_NAMED_ARCHIVES = new Map([['0.1.0,231', '1f4c00dc124f4574fab2efc67e1b649d7035b73a21ba76744a86e71ef8016288']]);
 const archiveName = (record) => `Yaptake-${record.version}${PRIVATE_NAMED_ARCHIVES.get(`${record.version},${record.build}`) === record.sha256 ? '-private' : ''}.zip`;
-// OH's archives, appcast and site may be named on oh.computer or ohputer.com, which serve the
-// same paths. Its identity hashes the oh.computer address, which every earlier record used,
-// so a cask that only changes origin keeps its version/build identity.
-const OH_ORIGINS = productOrigins('oh');
-const OH_HASHED_ORIGIN = 'https://oh.computer';
-const ohArchiveUrl = (origin, record) => `${origin}/downloads/${record.sha256}/OH-${record.version}.zip`;
 function archiveRecord(record) {
-  need(exact(record, ['schemaVersion', 'product', 'version', 'build', 'url', 'sha256', 'length', 'architecture', 'minimumMacOS', 'edSignature']) && record.schemaVersion === 1 && [TAP.product, 'oh'].includes(record.product), 'Invalid cask catalog fields'); version(record.version);
+  need(exact(record, ['schemaVersion', 'product', 'version', 'build', 'url', 'sha256', 'length', 'architecture', 'minimumMacOS', 'edSignature']) && record.schemaVersion === 1 && record.product === TAP.product, 'Invalid cask catalog fields'); version(record.version);
   homebrewPublicationId(record.version, record.build, record.product);
-  const oh = record.product === 'oh';
-  const urls = oh ? OH_ORIGINS.map((origin) => ohArchiveUrl(origin, record)) : [`https://yaptake.com/downloads/${record.sha256}/${archiveName(record)}`];
-  need(/^[a-f0-9]{64}$/.test(record.sha256) && urls.includes(record.url) && Number.isSafeInteger(record.length) && record.length > 0 && record.length <= 268435456 && record.architecture === 'arm64' && record.minimumMacOS === (oh ? '15.0' : '26.0') && /^[A-Za-z0-9+/]{86}==$/.test(record.edSignature), 'Cask archive or platform identity differs'); return record;
+  need(/^[a-f0-9]{64}$/.test(record.sha256) && record.url === `https://yaptake.com/downloads/${record.sha256}/${archiveName(record)}` && Number.isSafeInteger(record.length) && record.length > 0 && record.length <= 268435456 && record.architecture === 'arm64' && record.minimumMacOS === '26.0' && /^[A-Za-z0-9+/]{86}==$/.test(record.edSignature), 'Cask archive or platform identity differs'); return record;
 }
 
 // This is a reader for the selected cask's small Ruby subset, not an evaluator.
@@ -106,14 +93,11 @@ const livecheck = String.raw`livecheck do
   end
 end`;
 const livecheckIdentity = statementLines(tokens(livecheck));
-const ohLivecheckIdentities = new Map(OH_ORIGINS.map((origin) => [origin, statementLines(tokens(livecheck.replace('https://yaptake.com', origin)))]));
-const ohLivecheckIdentity = statementLines(tokens(livecheck.replace('https://yaptake.com', OH_HASHED_ORIGIN)));
 
 export function homebrewSemanticIdentity(record, cask) {
   archiveRecord(record); const input = tokens(cask); let index = 0; const fields = {};
-  const oh = record.product === 'oh';
   // The cask's homepage and appcast guard come from one template and share one origin.
-  const guards = oh ? [...ohLivecheckIdentities] : [['https://yaptake.com', livecheckIdentity]]; let siteOrigin;
+  const guards = [['https://yaptake.com', livecheckIdentity]]; let siteOrigin;
   const take = (value) => { const token = input[index++]; need(token && (value === undefined || token.value === value), 'Unexpected cask statement'); return token; };
   const literal = () => { const token = take(); need(token.type === 'string', 'Cask statement requires a literal'); return token; };
   const sameLine = (first, last) => need(first.line === last.line && (!input[index] || input[index].line > first.line), 'Cask statement layout changes its meaning');
@@ -125,7 +109,7 @@ export function homebrewSemanticIdentity(record, cask) {
       const selected = [name, input[index - 1]];
       while (depth && index < input.length) { const token = take(); selected.push(token); if (token.type === 'word' && token.value === 'do') depth++; if (token.type === 'word' && token.value === 'end') depth--; }
       const guard = guards.find(([, identity]) => JSON.stringify(statementLines(selected)) === JSON.stringify(identity));
-      need(depth === 0 && guard, 'Cask update guard differs'); siteOrigin = guard[0]; fields.livecheck = oh ? ohLivecheckIdentity : livecheckIdentity; continue;
+      need(depth === 0 && guard, 'Cask update guard differs'); siteOrigin = guard[0]; fields.livecheck = livecheckIdentity; continue;
     }
     if (name.value === 'depends_on') {
       const property = take(); take(':'); take(':'); const value = take(); sameLine(name, value);
@@ -135,84 +119,18 @@ export function homebrewSemanticIdentity(record, cask) {
     const value = name.value === 'auto_updates' ? take() : literal(); sameLine(name, value); fields[name.value] = value;
   }
   take('end'); need(index === input.length, 'Unexpected code after the cask');
-  const expectedFieldCount = oh && !fields.binary ? 11 : 12;
-  need(Object.keys(fields).length === expectedFieldCount && fields.version?.value === `${record.version},${record.build}` && !fields.version.interpolate && fields.sha256?.value === record.sha256 && !fields.sha256.interpolate, 'Cask version/build or checksum differs');
+  need(Object.keys(fields).length === 12 && fields.version?.value === `${record.version},${record.build}` && !fields.version.interpolate && fields.sha256?.value === record.sha256 && !fields.sha256.interpolate, 'Cask version/build or checksum differs');
   const url = fields.url; need(url && (!url.interpolate || url.value.includes('#{version.csv.first}')), 'Cask URL interpolation differs');
   need(url.value.replace('#{version.csv.first}', record.version) === record.url && (!url.value.includes('#{') || url.interpolate), 'Cask URL differs from its archive');
   need(fields.name?.value && !fields.name.interpolate && fields.desc?.value && !fields.desc.interpolate && !fields.homepage?.interpolate && siteOrigin && [siteOrigin, `${siteOrigin}/`].includes(fields.homepage?.value), 'Invalid cask presentation metadata');
-  const app = oh ? 'Oh.app' : 'Yaptake.app';
-  const binaryPath = `#{appdir}/${app}/Contents/Helpers/${oh ? 'oh-router' : 'yaptake'}`;
-  const binaryMatches = fields.binary?.value === binaryPath && fields.binary?.interpolate;
-  need(fields.auto_updates?.type === 'word' && fields.auto_updates.value === 'true' && fields.arch === 'arm64' && fields.macos === (oh ? 'sequoia' : 'tahoe') && fields.app?.value === app && !fields.app.interpolate && (binaryMatches || (oh && !fields.binary)) && fields.livecheck, 'Cask install or preservation guards differ');
-  // The OH app archive and release identity are identical across the cask's link and origin migrations.
-  const install = { app, ...(oh ? {} : { binary: fields.binary.value }), autoUpdates: true, architecture: fields.arch, minimumMacOS: fields.macos };
-  return canonical({ archive: oh ? { ...record, url: ohArchiveUrl(OH_HASHED_ORIGIN, record) } : record, install, livecheck: fields.livecheck });
+  const app = 'Yaptake.app';
+  const binaryMatches = fields.binary?.value === `#{appdir}/${app}/Contents/Helpers/yaptake` && fields.binary?.interpolate;
+  need(fields.auto_updates?.type === 'word' && fields.auto_updates.value === 'true' && fields.arch === 'arm64' && fields.macos === 'tahoe' && fields.app?.value === app && !fields.app.interpolate && binaryMatches && fields.livecheck, 'Cask install or preservation guards differ');
+  const install = { app, binary: fields.binary.value, autoUpdates: true, architecture: fields.arch, minimumMacOS: fields.macos };
+  return canonical({ archive: record, install, livecheck: fields.livecheck });
 }
 
 export function homebrewContentHash(record, cask) { return digest(JSON.stringify(homebrewSemanticIdentity(record, cask))); }
-
-// OH Router moved from ohrouter.com to ohputer.com/router (hraness/homebrew-tap#50), which
-// serves the same download paths. A formula's archives share one home; its homepage may
-// name either, because the tap switched the homepage before the archives. Its identity
-// hashes the ohrouter.com addresses, which every earlier record used.
-const ROUTER_HOMES = ['https://ohrouter.com', 'https://ohputer.com/router'];
-export function routerFormulaContentHash(record, formula) {
-  need(exact(record, ['schemaVersion', 'product', 'version', 'targets']) &&
-    record.schemaVersion === 1 && record.product === 'oh-router', 'Invalid OH Router formula catalog');
-  version(record.version);
-  const intelId = 'x86_64-apple-darwin';
-  const intel = Object.hasOwn(record.targets ?? {}, intelId);
-  const required = ['aarch64-apple-darwin', 'x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-musl'];
-  need(exact(record.targets, intel ? [...required, intelId] : required), 'OH Router formula targets differ');
-  const first = record.targets[required[0]]?.url;
-  const home = ROUTER_HOMES.find((value) => typeof first === 'string' && first.startsWith(`${value}/downloads/`));
-  const source = (target) => {
-    const archive = record.targets[target];
-    need(home && exact(archive, ['sha256', 'url']) && /^[a-f0-9]{64}$/.test(archive.sha256) &&
-      archive.url === `${home}/downloads/${archive.sha256}/oh-router-v${record.version}-${target}.tar.gz`,
-    'OH Router formula archive identity differs');
-    return `url "${archive.url}"\nsha256 "${archive.sha256}"`;
-  };
-  const armMac = source(required[0]);
-  const legacyMac = `on_arm do\n${armMac}\nend`;
-  const mac = intel ? `on_intel do\n${source(intelId)}\nend` : 'depends_on arch: :arm64';
-  // Compare the tap's generated Ruby statements without executing them.
-  const normalize = (text) => text.split('\n').map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#')).join('\n');
-  const render = (mac, defaultSource, homepage) => `class OhRouter < Formula
-    desc "Session router, terminal safety guard and board worker for coding agents"
-    homepage "${homepage}"
-    ${defaultSource}
-    license any_of: ["MIT", "Apache-2.0"]
-    on_macos do
-      ${mac}
-    end
-    on_linux do
-      on_intel do
-        ${source(required[1])}
-      end
-      on_arm do
-        ${source(required[2])}
-      end
-    end
-    def install
-      %w[oh-router ohd oh-holder].each do |tool|
-        found = Dir.glob("**/#{tool}").find { |path| File.file?(path) }
-        odie "release archive did not contain #{tool}" if found.nil?
-        bin.install found => tool
-      end
-    end
-    test do
-      assert_match "oh-router #{version}", shell_output("#{bin}/oh-router --version")
-    end
-  end`;
-  const ruby = normalize(formula);
-  const matches = (mac, defaultSource) => ROUTER_HOMES.some((homepage) => normalize(render(mac, defaultSource, homepage)) === ruby);
-  const legacy = !intel && matches(legacyMac, '');
-  need(legacy || matches(mac, armMac), 'OH Router formula differs from its catalog and install rules');
-  const targets = Object.fromEntries(Object.entries(record.targets).map(([target, archive]) => [target, { ...archive, url: `${ROUTER_HOMES[0]}${archive.url.slice(home.length)}` }]));
-  return digest(JSON.stringify(canonical({ ...record, targets })));
-}
 
 function mergedTime(value, now) {
   need(typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(value), 'Invalid cask publication timestamp');
@@ -317,7 +235,6 @@ export async function observeHomebrew(ledger, cursor, { fetchImpl = fetch, read,
   const repo = await get(prefix); need(repo.id === TAP.repositoryId && repo.full_name === TAP.repository && repo.owner?.id === TAP.ownerId && repo.owner.login === 'hraness' && repo.private === false && repo.visibility === 'public' && repo.default_branch === 'main', 'Public tap repository identity differs');
   const main = sha((await get(`${prefix}/git/ref/heads/main`)).object?.sha);
   const tracks = [['throughCommit', [TAP.product]]];
-  if (Object.hasOwn(cursor, 'ohThroughCommit')) tracks.push(['ohThroughCommit', ['oh', 'oh-router']]);
   if (tracks.every(([field]) => cursor[field] === main)) {
     return { ledger, cursor, report: { schemaVersion: 1, source: 'homebrew-tap', status: 'unchanged', throughCommit: main, caughtUp: true, requests, outcomes: [] } };
   }
@@ -343,7 +260,7 @@ export async function observeHomebrew(ledger, cursor, { fetchImpl = fetch, read,
         const catalog = parseUnique(await blobText(current[catalogPath], get));
         const ruby = await blobText(current[file], get);
         need(catalog.product === product, 'Homebrew catalog product differs');
-        const contentHash = product === 'oh-router' ? routerFormulaContentHash(catalog, ruby) : homebrewContentHash(catalog, ruby);
+        const contentHash = homebrewContentHash(catalog, ruby);
         const pull = await mergedPull(commit.sha, get);
         need(pull.publicationCommit === commit.sha, 'Only the actual main package merge can establish availability');
         await checkedPublication(commit.sha, workflow, get, checks);
@@ -365,8 +282,8 @@ export async function observeHomebrew(ledger, cursor, { fetchImpl = fetch, read,
   }
   need(sha((await get(`${prefix}/git/ref/heads/main`, true)).object?.sha) === main, 'Public tap main changed during observation');
   const caughtUp = tracks.every(([field]) => nextCursor[field] === main);
-  const { throughCommit, ohThroughCommit } = nextCursor;
-  return { ledger: updated, cursor: validateHomebrewCursor(nextCursor), report: { schemaVersion: 1, source: 'homebrew-tap', status: 'observed', throughCommit, ohThroughCommit, caughtUp, requests, outcomes } };
+  const { throughCommit } = nextCursor;
+  return { ledger: updated, cursor: validateHomebrewCursor(nextCursor), report: { schemaVersion: 1, source: 'homebrew-tap', status: 'observed', throughCommit, caughtUp, requests, outcomes } };
 }
 
 export async function mergePendingHomebrewCursor(pending, desired, baseline, { read = publicTapJSON } = {}) {
@@ -376,8 +293,7 @@ export async function mergePendingHomebrewCursor(pending, desired, baseline, { r
     const result = await read(`${prefix}/compare/${base}...${head}?per_page=1`); return result.base_commit?.sha === base && result.merge_base_commit?.sha === base && result.behind_by === 0;
   };
   const merged = { ...desired };
-  for (const field of ['throughCommit', 'ohThroughCommit']) {
-    if (![pending, desired, baseline].some((value) => Object.hasOwn(value, field))) continue;
+  for (const field of ['throughCommit']) {
     const before = baseline[field] ?? null;
     const olderProposal = pending[field] ?? before;
     const currentProposal = desired[field] ?? before;
