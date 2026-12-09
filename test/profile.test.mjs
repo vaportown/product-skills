@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdtemp, mkdir, symlink, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { END, START, assertProfileChange, checkProfile, profileIdentity, renderProfile, refreshProfile } from '../scripts/profile.mjs';
+import { END, START, TARGETS, assertProfileChange, checkProfile, profileIdentity, renderProfile, refreshProfile } from '../scripts/profile.mjs';
 import { PRODUCTS, writeRendered } from '../scripts/distribution.mjs';
 // The four products' facts. The committed catalog may also list profile-only entries.
 const catalogPortfolio = JSON.parse(await readFile(new URL('../catalog/portfolio.json', import.meta.url), 'utf8'));
@@ -110,4 +110,10 @@ test('profile writes require the exact public repository, owner and current defa
     for (const change of [{ default_branch: 'another-branch' }, { id: 1 }, { owner: { id: 1 } }, { private: true }, { full_name: 'someone/else' }]) await assert.rejects(profileIdentity({ env, read: async () => ({ ...metadata, ...change }) }), /identity mismatch/);
     await assert.rejects(profileIdentity({ env: { ...env, GH_TOKEN: '', GITHUB_TOKEN: 'no-fallback' }, read }));
   }
+});
+test('the sync action admits the profile repositories by their current names', async () => {
+  const action = await readFile(new URL('../actions/sync-profile/action.yml', import.meta.url), 'utf8');
+  const allowed = action.match(/case "\$GITHUB_REPOSITORY" in ([^)]+)\)/)[1].split('|');
+  assert.deepEqual(allowed, ['vaportown/.github', 'hraness/0thernet']);
+  for (const repository of allowed) assert(Object.hasOwn(TARGETS, repository), repository);
 });
