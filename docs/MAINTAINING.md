@@ -344,16 +344,18 @@ text outside the markers alone. The action runs the shared `check` command
 against the caller's checkout and `GITHUB_REPOSITORY` identity.
 
 `actions/sync-profile` is a composite action loaded from its own pinned source.
-It supports exactly `hraness/.github` → `profile/README.md` and
-`0thernet/0thernet` → `README.md`. Each target needs one ordered, own-line pair
+It supports exactly `vaportown/.github` → `profile/README.md` and
+`hraness/0thernet` → `README.md`, the repositories' current names. Each target needs one ordered, own-line pair
 of `<!-- hraness-products:start -->` and `<!-- hraness-products:end -->`
 markers. The action preserves every byte outside them and reads the portfolio
 facts from `https://hraness.com/portfolio.json`: the two products and the
 profile-only entries in `PROFILE_ONLY`. It checks each entry's id, address and
 icon path, and shows its name and line as the portfolio states them, so a
 renamed product needs no change in this repository. The portfolio no longer
-lists OH. Earlier tooling releases require it, so move the profile pins to a
-release from this change before the portfolio drops it. Newly introduced
+lists OH. Earlier tooling releases require it, so a profile still pinned to one
+fails its check once the portfolio drops OH. Move each profile's pins to a
+release from this change after that, in the same pull request that re-renders
+its README. Newly introduced
 destinations must answer before it proposes a README change.
 
 The caller pins the action to the source SHA of its verified immutable SemVer

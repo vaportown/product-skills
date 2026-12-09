@@ -20,7 +20,7 @@ runs:
       shell: bash
       run: |
         test "$GITHUB_REF" = refs/heads/main
-        case "$GITHUB_REPOSITORY" in hraness/.github|0thernet/0thernet) ;; *) exit 1 ;; esac
+        case "$GITHUB_REPOSITORY" in vaportown/.github|hraness/0thernet) ;; *) exit 1 ;; esac
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         ref: main
