@@ -160,7 +160,7 @@ including `include_deleted=true` when checking a version. A successful empty
 result records no publication.
 
 The publisher observes the Yaptake cask in
-[`hraness/homebrew-tap`](https://github.com/hraness/homebrew-tap). Each cask
+[`vaportown/homebrew-tap`](https://github.com/vaportown/homebrew-tap). Each cask
 version and build has a permanent ID. The
 link identifies the commit that first published the package on main. The
 publication time comes from the merged pull request.
