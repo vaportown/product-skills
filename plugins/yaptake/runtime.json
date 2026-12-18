@@ -1,5 +1,5 @@
 {
-  "build": "411",
+  "build": "439",
   "command": "yaptake",
   "install": {
     "type": "app",
@@ -10,5 +10,5 @@
     "minimumVersion": "26.0",
     "os": "macos"
   },
-  "version": "0.1.8"
+  "version": "0.1.10"
 }
