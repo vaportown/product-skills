@@ -13,13 +13,13 @@ import { DIRECTORY_FILE, DIRECTORY_IDS, initialDirectoryObservations, mergePendi
 // Each product's id and origin guard where its links and packages point. Its name, like its
 // line and icon, is the product's own: read it from the portfolio (or the product's bundle),
 // never from a copy here, so a renamed product needs no change in this repository.
-export const PRODUCTS = Object.freeze({ yaptake: { url: 'https://yaptake.com' }, textmock: { url: 'https://textmock.com' } });
+export const PRODUCTS = Object.freeze({ yaptake: { url: 'https://vaporcut.com' }, textmock: { url: 'https://textmock.com' } });
 // A product's earlier origin. It redirects most paths to the same path on the product's url,
 // but the files older records name there, such as the release record, appcast, archives and
 // integration bundle, answer directly.
 // Records written before the move may still name it, so comparisons of outside records
-// accept it. Everything generated here uses the product's url. No current product has one.
-export const LEGACY_ORIGINS = Object.freeze({});
+// accept it. The product id remains stable when the app and command change.
+export const LEGACY_ORIGINS = Object.freeze({ yaptake: Object.freeze(['https://yaptake.com']) });
 export function productOrigins(id) {
   need(typeof id === 'string' && Object.hasOwn(PRODUCTS, id), 'Unknown product');
   return [PRODUCTS[id].url, ...(Object.hasOwn(LEGACY_ORIGINS, id) ? LEGACY_ORIGINS[id] : [])];
@@ -34,7 +34,7 @@ export function canonicalUrl(id, value) {
 export const PROFILE_ONLY = Object.freeze({ dawn: { url: 'https://dawnav.com' }, yiii: { url: 'https://yiii.io' }, aicharts: { url: 'https://aicharts.io' } });
 // Directory listing links. Only pages the product site actually serves; a missing page stays unset rather than pointing somewhere generic.
 export const LISTING_LINKS = Object.freeze({
-  yaptake: { privacyPolicyUrl: 'https://yaptake.com/privacy', supportUrl: 'https://yaptake.com/support', termsOfServiceUrl: 'https://yaptake.com/terms' },
+  yaptake: { privacyPolicyUrl: 'https://vaporcut.com/privacy', supportUrl: 'https://vaporcut.com/support', termsOfServiceUrl: 'https://vaporcut.com/terms' },
   textmock: { privacyPolicyUrl: 'https://textmock.com/privacy', termsOfServiceUrl: 'https://textmock.com/terms' },
 });
 export const MCP_REGISTRY = Object.freeze({ origin: 'https://registry.modelcontextprotocol.io', name: 'io.github.hraness/yaptake', product: 'yaptake' });
@@ -138,7 +138,8 @@ export function validateBundle(input, id) {
   text(m.product.description, 300); need(!/[\r\n]/.test(m.product.description), 'Product description must be one line'); inspectText(m.product.description, id);
   const guide = publicUrl(m.product.agentGuideUrl, [m.product.url]); need(guide.pathname.startsWith('/docs/') && !guide.hash, 'A public product agent guide is required');
   const r = m.runtime; keys(r, ['command', 'version', 'install'], ['node', 'bun', 'build', 'platform', 'versionScope', 'helper']);
-  need(r.command === (id === 'textmock' ? 'textmock-link' : id), 'Runtime command mismatch'); version(r.version);
+  const command = id === 'textmock' ? 'textmock-link' : m.product.url === PRODUCTS.yaptake.url ? 'vaporcut' : id;
+  need(r.command === command, 'Runtime command mismatch'); version(r.version);
   if (r.install.type === 'app') {
     keys(r.install, ['type', 'url']); need(id === 'yaptake' && r.install.url === m.product.url && r.node === undefined && r.bun === undefined && r.versionScope === undefined && r.helper === undefined && typeof r.build === 'string' && /^[1-9]\d{0,8}$/.test(r.build), 'App runtime mismatch');
     keys(r.platform, ['os', 'architecture', 'minimumVersion']); need(r.platform.os === 'macos' && r.platform.architecture === 'arm64' && /^\d+\.\d+(?:\.\d+)?$/.test(r.platform.minimumVersion), 'Unsupported app platform');
@@ -146,7 +147,7 @@ export function validateBundle(input, id) {
     keys(r.install, ['type', 'url']); keys(r.helper, ['path', 'node']);
     need(id === 'textmock' && r.install.url === PRODUCTS.textmock.url && r.versionScope === 'helper' && r.helper.path === TEXTMOCK_HELPER && r.helper.node === '>=24.0.0' && r.node === undefined && r.bun === undefined && r.build === undefined && r.platform === undefined, 'Web helper mismatch');
   } else throw new Error('Unsupported runtime install type');
-  if (m.mcp !== undefined) { keys(m.mcp, ['command', 'args']); need(id === 'yaptake' && m.mcp.command === id && Array.isArray(m.mcp.args) && m.mcp.args.length === 1 && m.mcp.args[0] === 'mcp', 'MCP command mismatch'); }
+  if (m.mcp !== undefined) { keys(m.mcp, ['command', 'args']); need(id === 'yaptake' && m.mcp.command === r.command && Array.isArray(m.mcp.args) && m.mcp.args.length === 1 && m.mcp.args[0] === 'mcp', 'MCP command mismatch'); }
   const skillPath = `skills/${id}/SKILL.md`;
   keys(bundle.files, [skillPath, 'LICENSE', 'README.md', ...(id === 'textmock' ? [TEXTMOCK_HELPER] : [])]);
   if (id === 'textmock') need(Buffer.byteLength(bundle.files[TEXTMOCK_HELPER]) <= 16384, 'Textmock helper exceeds 16 KiB');
@@ -186,7 +187,11 @@ export function verifyApp(bundle, release, feed) {
   need(release?.schemaVersion === 1 && object(release.release), 'No admitted app release');
   const live = release.release;
   need(live.version === r.version && live.architecture === r.platform.architecture && live.minimumMacOS === r.platform.minimumVersion && /^[a-f0-9]{64}$/.test(live.sha256), 'App release does not match the source bundle');
-  const u = publicUrl(live.url, productOrigins(bundle.manifest.product.id)); need(u.pathname.startsWith(`/downloads/${live.sha256}/`) && u.pathname.endsWith('.zip'), 'App archive identity mismatch');
+  const u = publicUrl(live.url, productOrigins(bundle.manifest.product.id));
+  need(u.origin === bundle.manifest.product.url, 'App source and release origins differ');
+  const label = u.origin === PRODUCTS.yaptake.url ? 'VaporCut' : 'Yaptake';
+  const base = `${u.origin}/downloads/${live.sha256}/${label}-${r.version}`;
+  need(live.url === `${base}.zip` || (label === 'Yaptake' && live.url === `${base}-private.zip`), 'App archive identity mismatch');
   need(live.notarization?.status?.toLowerCase() === 'accepted' && live.notarization.stapleValidated === true && live.notarization.gatekeeperAccepted === true, 'App release is not admitted');
   need(typeof feed === 'string' && Buffer.byteLength(feed) <= 262144 && !/<!DOCTYPE|<!ENTITY/i.test(feed), 'Unsupported appcast');
   const item = /<item\b[^>]*>([\s\S]*?)<\/item>/.exec(feed)?.[1]; need(item, 'No appcast item');

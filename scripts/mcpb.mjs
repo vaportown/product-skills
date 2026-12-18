@@ -19,7 +19,7 @@ function yaptakeModule() { return readFileSync(new URL('./yaptake/mcp.mjs', impo
 export function yaptakeRequirements(manifest) {
   const r = manifest.runtime;
   if (manifest.product.id !== 'yaptake' || r.install.type !== 'app' || !r.build) throw new Error('The released Yaptake app is required');
-  return { schemaVersion: 1, command: 'yaptake', version: r.version, build: r.build, homepage: manifest.product.url };
+  return { schemaVersion: 1, command: r.command, version: r.version, build: r.build, homepage: manifest.product.url };
 }
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 function readme(manifest, setup) {
@@ -45,7 +45,7 @@ export function renderMcpb(manifest, { version, icon, license, links = {}, autho
       compatibility: { platforms: ['darwin'], runtimes: { node: '>=20.0.0' } }, ...policies, keywords: ['video', 'editing', 'captions', 'transcript', 'mac'], license: 'MIT',
     }),
     'server/index.mjs': yaptakeModule(), 'server/requirements.json': json(yaptakeRequirements(manifest)),
-    'README.md': readme(manifest, `Install [Yaptake](${product.url}) ${manifest.runtime.version} (build ${manifest.runtime.build}) or newer in Applications on a Mac with Apple silicon and macOS ${p.minimumVersion} or newer. Open a saved project in Yaptake before you ask for an edit. The launcher checks the app's identity, version and developer signature before it starts the app's own MCP server.`),
+    'README.md': readme(manifest, `Install [${product.name}](${product.url}) ${manifest.runtime.version} (build ${manifest.runtime.build}) or newer in Applications on a Mac with Apple silicon and macOS ${p.minimumVersion} or newer. Open a saved project in ${product.name} before you ask for an edit. The launcher checks the app's identity, version and developer signature before it starts the app's own MCP server.`),
     LICENSE: license,
   };
   if (icon) files['assets/icon.png'] = icon;

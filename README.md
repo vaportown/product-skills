@@ -19,7 +19,7 @@ A package available here may still be awaiting directory review or host testing.
 
 ## Product pages
 
-- [Yaptake](https://yaptake.com): Edit video by transcript on your Mac.
+- [Yaptake](https://vaporcut.com): Edit video by transcript on your Mac.
 - [Textmock](https://textmock.com): iMessage mockups.
 
 ## Check a package

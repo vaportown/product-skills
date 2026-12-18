@@ -368,3 +368,34 @@ test('Claude manifests carry only the listing links each product site serves', a
   }
 });
 
+
+test('the Mac app moves once while command, guide, installer and signed archive remain paired', () => {
+  const prior = 'https://yaptake.com', next = 'https://vaporcut.com';
+  assert.deepEqual(productOrigins('yaptake'), [next, prior]);
+  assert.equal(canonicalUrl('yaptake', `${prior}/docs/agents#cli`), `${next}/docs/agents#cli`);
+  for (const [site, command, name] of [[prior, 'yaptake', 'Yaptake'], [next, 'vaporcut', 'VaporCut']]) {
+    const b = bundle();
+    const { product, runtime, mcp } = b.manifest;
+    Object.assign(product, { name, url: site, agentGuideUrl: `${site}/docs/agents` });
+    runtime.install.url = site;
+    runtime.command = mcp.command = command;
+    assert.doesNotThrow(() => validateBundle(b, 'yaptake'));
+    const { release, feed } = app(b);
+    const original = release.release.url;
+    if (site === next) assert.throws(() => verifyApp(b, release, feed), /origins differ/);
+    const url = `${site}/downloads/${release.release.sha256}/${name}-${runtime.version}.zip`;
+    release.release.url = url;
+    assert.doesNotThrow(() => verifyApp(b, release, feed.replace(original, url)));
+    for (const bad of [url.replace(name, 'WrongApp'), url.replace(runtime.version, '0.0.1'), url.replace(site, next + '.example.com')]) {
+      release.release.url = bad;
+      assert.throws(() => verifyApp(b, release, feed.replace(original, bad)));
+    }
+    runtime.install.url = site === next ? prior : next;
+    assert.throws(() => validateBundle(b, 'yaptake'));
+    runtime.install.url = site;
+    mcp.command = command === 'yaptake' ? 'vaporcut' : 'yaptake';
+    assert.throws(() => validateBundle(b, 'yaptake'));
+    runtime.command = mcp.command;
+    assert.throws(() => validateBundle(b, 'yaptake'));
+  }
+});

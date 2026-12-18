@@ -6,7 +6,7 @@ This bundle connects an MCP client, such as Claude Desktop, to the Yaptake tools
 
 ## Before you install
 
-Install [Yaptake](https://yaptake.com) 0.1.8 (build 411) or newer in Applications on a Mac with Apple silicon and macOS 26.0 or newer. Open a saved project in Yaptake before you ask for an edit. The launcher checks the app's identity, version and developer signature before it starts the app's own MCP server.
+Install [Yaptake](https://yaptake.com) 0.1.10 (build 439) or newer in Applications on a Mac with Apple silicon and macOS 26.0 or newer. Open a saved project in Yaptake before you ask for an edit. The launcher checks the app's identity, version and developer signature before it starts the app's own MCP server.
 
 See the [setup guide](https://yaptake.com/docs/agents) for the supported connections and the first task.
 

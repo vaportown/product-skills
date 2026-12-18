@@ -4,7 +4,7 @@ import { readFile, mkdtemp, mkdir, writeFile, rm, realpath, symlink, chmod } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mcpbFile, mcpbMembers, mcpbPath, renderMcpb, yaptakeRequirements } from '../scripts/mcpb.mjs';
-import { readRequirements, startYaptakeMcp, verifiedYaptakeHelper, YAPTAKE_APP } from '../scripts/yaptake/mcp.mjs';
+import { appCandidates, readRequirements, startYaptakeMcp, verifiedYaptakeHelper, YAPTAKE_APP } from '../scripts/yaptake/mcp.mjs';
 import { digest, validateLedger, zip } from '../scripts/distribution.mjs';
 import { bundlePublication, observeMcpRegistry } from '../scripts/mcp-registry.mjs';
 import { namespacePreflight, publicationReadback, releasedDescriptor, runRegistry, workflowIdentity } from '../scripts/mcp-registry-publish.mjs';
@@ -58,8 +58,8 @@ test('the Yaptake launcher refuses other platforms, apps, old builds, links and 
   const current = await app(t);
   assert.throws(() => verifiedYaptakeHelper(requirements, { candidates: [current.path], platform: 'linux', run: codesign().run }), /Mac/);
   await refuse({ candidates: [join(current.root, 'missing.app')] }, /Install or update/);
-  for (const changes of [{ CFBundleVersion: '230' }, { CFBundleShortVersionString: '0.0.9', CFBundleVersion: '999' }]) assert.equal((await refuse({ candidates: [(await app(t, { info: plist(changes) })).path] }, /Update Yaptake/)).calls.length, 0);
-  assert.equal((await refuse({ candidates: [(await app(t, { info: plist({ CFBundleIdentifier: 'com.other.app' }) })).path] }, /not the Yaptake app/)).calls.length, 0);
+  for (const changes of [{ CFBundleVersion: '230' }, { CFBundleShortVersionString: '0.0.9', CFBundleVersion: '999' }]) assert.equal((await refuse({ candidates: [(await app(t, { info: plist(changes) })).path] }, /Update the editor/)).calls.length, 0);
+  assert.equal((await refuse({ candidates: [(await app(t, { info: plist({ CFBundleIdentifier: 'com.other.app' }) })).path] }, /unexpected bundle identifier/)).calls.length, 0);
   await refuse({ candidates: [(await app(t, { info: '<!DOCTYPE x [<!ENTITY a "b">]><plist/>' })).path] }, /Install or update/);
   await refuse({ candidates: [(await app(t, { mode: 0o644 })).path] }, /Install or update/);
   const linked = join(current.root, 'Linked.app'); await symlink(current.path, linked);
@@ -69,6 +69,17 @@ test('the Yaptake launcher refuses other platforms, apps, old builds, links and 
   for (const value of [{ ...requirements, homepage: 'https://example.com' }, { ...requirements, build: '0' }, { ...requirements, version: 'latest' }]) {
     const path = join(dir, `${Math.random()}.json`); await writeFile(path, JSON.stringify(value)); assert.throws(() => readRequirements(path));
   }
+  const next = { ...requirements, command: 'vaporcut', homepage: 'https://vaporcut.com' };
+  const active = join(dir, 'active.json'); await writeFile(active, JSON.stringify(next));
+  assert.deepEqual(readRequirements(active), next);
+  for (const patch of [{ command: 'yaptake' }, { homepage: requirements.homepage }, { homepage: 'https://vaporcut.com.example.com' }]) {
+    await writeFile(active, JSON.stringify({ ...next, ...patch }));
+    assert.throws(() => readRequirements(active));
+  }
+  assert.deepEqual(appCandidates('/tmp/home').slice(0, 4), [
+    '/Applications/VaporCut.app', '/tmp/home/Applications/VaporCut.app',
+    '/Applications/Yaptake.app', '/tmp/home/Applications/Yaptake.app',
+  ]);
   const good = join(dir, 'good.json'); await writeFile(good, JSON.stringify(requirements)); assert.deepEqual(readRequirements(good), requirements);
 });
 
@@ -124,7 +135,7 @@ async function workspace(t) {
   await mkdir(join(root, 'dist')); await mkdir(join(root, 'bundles')); await mkdir(join(root, 'catalog'));
   await writeFile(join(root, 'dist', file), bytes);
   await writeFile(join(root, 'dist/release.json'), JSON.stringify({ schemaVersion: 1, tag, products: [{ id: 'yaptake', version: '0.1.3', mcpb: { file, sha256: hash } }] }));
-  await writeFile(join(root, 'bundles/yaptake.json'), JSON.stringify({ manifest: { product: { id: 'yaptake', agentGuideUrl: 'https://yaptake.com/docs/agents' } } }));
+  await writeFile(join(root, 'bundles/yaptake.json'), JSON.stringify({ manifest: { product: { id: 'yaptake', url: 'https://yaptake.com', agentGuideUrl: 'https://yaptake.com/docs/agents' } } }));
   await writeFile(join(root, 'catalog/portfolio.json'), JSON.stringify({ projects: [{ id: 'yaptake', name: 'Yaptake', short: 'Video editor for Mac.' }] }));
   const expected = { ...descriptor, packages: [{ ...descriptor.packages[0], fileSha256: hash }] };
   return { root, hash, expected };

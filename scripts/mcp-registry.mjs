@@ -1,4 +1,4 @@
-import { appendPublications, compareVersion, digest, MCP_REGISTRY, MCP_REGISTRY_SERVERS, mcpRegistryPublicationId, mcpRegistryPublicationUrl, parseUnique, PRODUCTS, REPOSITORY, validateLedger, version } from './distribution.mjs';
+import { appendPublications, compareVersion, digest, MCP_REGISTRY, MCP_REGISTRY_SERVERS, mcpRegistryPublicationId, mcpRegistryPublicationUrl, parseUnique, productOrigins, REPOSITORY, validateLedger, version } from './distribution.mjs';
 
 const SCHEMA = 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json';
 const OFFICIAL = 'io.modelcontextprotocol.registry/official';
@@ -39,7 +39,7 @@ function bundleIdentity(record, now) {
   const server = record.server;
   keys(server, ['$schema', 'name', 'title', 'description', 'version', 'websiteUrl', 'packages']);
   need(server.$schema === SCHEMA, 'Unexpected registry schema'); prose(server.title, 80); prose(server.description, 100);
-  need(server.websiteUrl === `${PRODUCTS.yaptake.url}/docs/agents`, 'Registry guide is not the public Yaptake agent guide');
+  need(productOrigins('yaptake').some((origin) => server.websiteUrl === `${origin}/docs/agents`), 'Registry guide is not the public Yaptake agent guide');
   need(Array.isArray(server.packages) && server.packages.length === 1, 'Registry entry must contain only the MCP bundle');
   const pkg = server.packages[0]; keys(pkg, ['registryType', 'identifier', 'fileSha256', 'transport']);
   const asset = typeof pkg.identifier === 'string' ? BUNDLE_ASSET.exec(pkg.identifier) : null;

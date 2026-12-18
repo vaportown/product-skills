@@ -124,7 +124,11 @@ use the CLI for that path unless `inspect` confirms the same project is open.
 Follow the same loop: read `view`, call `edit` with the
 edited `source` and `dryRun: true`, then call `edit` with that same source
 and `dryRun: false`. Inspect `preview` to check the result. Use `ops: true`
-for operation calls.
+for operation calls, and pass the `projectId` and `expectedRevision` you
+looked at (from `inspect`, or the first line of `view` with `outline: true`):
+sentence and clip IDs belong to that revision, so Yaptake refuses the edit as
+stale when the project has changed since. Read the project again and
+reconsider the edit before retrying.
 
 `app_not_open` means Yaptake is closed; `no_project` means no project is open.
 Explain the response, or use the CLI when the task supplies a saved project

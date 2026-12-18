@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { bundlePublication } from './mcp-registry.mjs';
+import { productOrigins } from './distribution.mjs';
 
 // Publishes Yaptake's MCP bundle to the official MCP Registry from trusted main.
 // GitHub Actions OIDC is the only credential: the registry exchanges it for a
@@ -91,7 +92,8 @@ export async function releasedDescriptor({ root, github }) {
   const project = portfolio.projects?.find((entry) => entry.id === 'yaptake'); const summary = project?.short; const title = project?.name;
   need(typeof summary === 'string' && summary.length > 0 && summary.length <= 100 && summary.trim() === summary && !/[\x00-\x1f\x7f]/.test(summary), 'Invalid public Yaptake summary');
   need(typeof title === 'string' && title.length > 0 && title.length <= 80 && title.trim() === title && !/[\x00-\x1f\x7f]/.test(title), 'Invalid public Yaptake name');
-  need(bundle?.manifest?.product?.id === 'yaptake' && bundle.manifest.product.agentGuideUrl === 'https://yaptake.com/docs/agents', 'Unexpected Yaptake agent guide');
+  need(bundle?.manifest?.product?.id === 'yaptake' && productOrigins('yaptake').includes(bundle.manifest.product.url) &&
+    bundle.manifest.product.agentGuideUrl === `${bundle.manifest.product.url}/docs/agents`, 'Unexpected Yaptake agent guide');
   const identifier = `${origin}/releases/download/${plan.tag}/${product.mcpb.file}`;
   const descriptor = { $schema: schema, name, title, description: summary, version: product.version, websiteUrl: bundle.manifest.product.agentGuideUrl, packages: [{ registryType: 'mcpb', identifier, fileSha256: product.mcpb.sha256, transport: { type: 'stdio' } }] };
   const release = await github(`releases/tags/${plan.tag}`);
