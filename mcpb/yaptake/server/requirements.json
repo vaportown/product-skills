@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "command": "yaptake",
-  "version": "0.1.10",
-  "build": "439",
-  "homepage": "https://yaptake.com"
+  "command": "vaporcut",
+  "version": "0.2.0",
+  "build": "443",
+  "homepage": "https://vaporcut.com"
 }

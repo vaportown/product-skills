@@ -5,7 +5,7 @@ Skills for working with [Hraness](https://hraness.com) products from a coding ag
 ## Product packages
 
 - [Textmock](plugins/textmock/README.md): iMessage mockups.
-- [Yaptake](plugins/yaptake/README.md): Edit video by transcript on your Mac.
+- [VaporCut](plugins/yaptake/README.md): Edit video like text, offline on your Mac.
 
 Read the product package for its app, command and access requirements.
 
@@ -19,7 +19,7 @@ A package available here may still be awaiting directory review or host testing.
 
 ## Product pages
 
-- [Yaptake](https://vaporcut.com): Edit video by transcript on your Mac.
+- [VaporCut](https://vaporcut.com): Edit video like text, offline on your Mac.
 - [Textmock](https://textmock.com): iMessage mockups.
 
 ## Check a package
