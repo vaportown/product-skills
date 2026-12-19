@@ -1,9 +1,9 @@
 {
   "manifest_version": "0.3",
   "name": "yaptake",
-  "display_name": "Yaptake",
-  "version": "0.1.5",
-  "description": "Edit video for every feed (9:16, 4:5, 1:1 or 16:9) in a native Mac app with a transcript, captions and timeline. Local tools let coding agents work on the same project.",
+  "display_name": "VaporCut",
+  "version": "0.1.6",
+  "description": "Edit video by changing a transcript on your Mac. Cut a false start, reorder a take and add captions offline. An optional assistant can propose edits for you to review.",
   "author": {
     "name": "Hraness",
     "url": "https://hraness.com"
@@ -12,8 +12,8 @@
     "type": "git",
     "url": "https://github.com/hraness/product-skills"
   },
-  "homepage": "https://yaptake.com",
-  "documentation": "https://yaptake.com/docs/agents",
+  "homepage": "https://vaporcut.com",
+  "documentation": "https://vaporcut.com/docs/agents",
   "support": "https://vaporcut.com/support",
   "icon": "assets/icon.png",
   "server": {

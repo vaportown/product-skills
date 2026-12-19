@@ -9,7 +9,7 @@ const reconcile = (options) => reconcileSources({ ...options, fetchImpl: withOri
 
 
 const license = await readFile(new URL('../LICENSE', import.meta.url), 'utf8');
-// The three products' facts. The committed catalog may also list profile-only entries.
+// The two products' facts. The committed catalog may also list profile-only entries.
 const catalogPortfolio = JSON.parse(await readFile(new URL('../catalog/portfolio.json', import.meta.url), 'utf8'));
 const portfolio = { ...catalogPortfolio, projects: catalogPortfolio.projects.filter((p) => Object.hasOwn(PRODUCTS, p.id)) };
 const withYiii = (facts) => ({ ...facts, projects: [...structuredClone(facts.projects), { id: 'yiii', name: 'yiii', url: 'https://yiii.io', short: 'Learn languages faster (ZH + EN).', icon: '/products/yiii/icon.png' }] });
@@ -17,12 +17,12 @@ const empty = () => ({ schemaVersion: 1, products: {} });
 const json = (value, options) => new Response(JSON.stringify(value), options);
 function bundle(id = 'yaptake', revision = 1) {
   const p = portfolio.projects.find((p) => p.id === id);
-  const runtime = id === 'textmock' ? { command: 'textmock-link', version: '1.0.0', versionScope: 'helper', install: { type: 'web', url: 'https://textmock.com' }, helper: { path: 'scripts/textmock-link.mjs', node: '>=24.0.0' } } : { command: id, version: '0.1.0', build: '8', install: { type: 'app', url: p.url }, platform: { os: 'macos', architecture: 'arm64', minimumVersion: id === 'oh' ? '15.0' : '26.0' } };
+  const runtime = id === 'textmock' ? { command: 'textmock-link', version: '1.0.0', versionScope: 'helper', install: { type: 'web', url: 'https://textmock.com' }, helper: { path: 'scripts/textmock-link.mjs', node: '>=24.0.0' } } : { command: 'vaporcut', version: '0.1.0', build: '8', install: { type: 'app', url: p.url }, platform: { os: 'macos', architecture: 'arm64', minimumVersion: '26.0' } };
   const extras = id === 'textmock' ? { 'scripts/textmock-link.mjs': '// A synthetic encoder fixture, not the product implementation.\nexport const version = \"1.0.0\";\n' } : {};
-  return { schemaVersion: 1, manifest: { schemaVersion: 1, product: { id, name: p.name, url: p.url, description: p.short, agentGuideUrl: `${p.url}/docs/agents` }, runtime, ...(id === 'yaptake' ? { mcp: { command: id, args: ['mcp'] } } : {}), license: 'MIT' }, files: { ...extras, [`skills/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: Use ${p.name} for a local product task.\n---\n\nRead the [agent guide](${p.url}/docs/agents). This synthetic fixture is revision ${revision}.\n`, LICENSE: license, 'README.md': `# ${p.name}\n\nThis is a synthetic package fixture for tests. Install the local product from [its site](${p.url}), then read the [agent guide](${p.url}/docs/agents) to choose a project, inspect its current state, complete the requested task and verify its result. The fixture does not claim a published product release.\n` } };
+  return { schemaVersion: 1, manifest: { schemaVersion: 1, product: { id, name: p.name, url: p.url, description: p.short, agentGuideUrl: `${p.url}/docs/agents` }, runtime, ...(id === 'yaptake' ? { mcp: { command: runtime.command, args: ['mcp'] } } : {}), license: 'MIT' }, files: { ...extras, [`skills/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: Use ${p.name} for a local product task.\n---\n\nRead the [agent guide](${p.url}/docs/agents). This synthetic fixture is revision ${revision}.\n`, LICENSE: license, 'README.md': `# ${p.name}\n\nThis is a synthetic package fixture for tests. Install the local product from [its site](${p.url}), then read the [agent guide](${p.url}/docs/agents) to choose a project, inspect its current state, complete the requested task and verify its result. The fixture does not claim a published product release.\n` } };
 }
 function app(b = bundle('yaptake')) {
-  const r = b.manifest.runtime; const sha = 'a'.repeat(64); const signature = `${'A'.repeat(86)}==`; const url = `https://yaptake.com/downloads/${sha}/Yaptake-${r.version}.zip`;
+  const r = b.manifest.runtime; const sha = 'a'.repeat(64); const signature = `${'A'.repeat(86)}==`; const url = `${b.manifest.product.url}/downloads/${sha}/${b.manifest.product.name}-${r.version}.zip`;
   const release = { schemaVersion: 1, release: { version: r.version, architecture: 'arm64', minimumMacOS: '26.0', sha256: sha, url, notarization: { status: 'Accepted', stapleValidated: true, gatekeeperAccepted: true }, sparkle: { length: 12345, edSignature: signature } } };
   const feed = `<rss><channel><item><sparkle:version>${r.build}</sparkle:version><sparkle:shortVersionString>${r.version}</sparkle:shortVersionString><sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion><sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements><enclosure url="${url}" length="12345" sparkle:edSignature="${signature}"/></item></channel></rss>`;
   return { b, release, feed };
@@ -50,8 +50,8 @@ test('manifest identity, exact versions, executable and source paths are closed'
   assert.doesNotThrow(() => validateBundle(bundle(), 'yaptake'));
   const prose = bundle(); prose.files['skills/yaptake/SKILL.md'] += '\nApply the same file:\n'; assert.doesNotThrow(() => validateBundle(prose, 'yaptake'));
   for (const mutate of [
-    (b) => { b.manifest.product.url = 'https://yaptake.com.evil.test'; },
-    (b) => { b.manifest.product.agentGuideUrl = 'https://yaptake.com/library/private'; },
+    (b) => { b.manifest.product.url = 'https://vaporcut.com.evil.test'; },
+    (b) => { b.manifest.product.agentGuideUrl = 'https://vaporcut.com/library/private'; },
     (b) => { b.manifest.runtime.version = 'latest'; },
     (b) => { b.manifest.runtime.install.type = 'npm'; },
     (b) => { b.manifest.mcp.args.push('--unsafe'); },
@@ -70,7 +70,7 @@ test('portfolio facts require each exact product identity once', () => {
   const p = structuredClone(portfolio); p.projects[0].url = 'https://wrong.test'; assert.throws(() => validatePortfolio(p));
 });
 test('a product name is the portfolio\'s own, so a rename needs no change here', () => {
-  for (const name of ['Yaptake', 'YAPTAKE']) {
+  for (const name of ['VaporCut', 'Yaptake', 'YAPTAKE']) {
     const q = structuredClone(withYiii(portfolio)); q.projects.find((p) => p.id === 'yaptake').name = name;
     assert.doesNotThrow(() => validatePortfolio(q), name);
   }
@@ -301,7 +301,7 @@ test('generated root skills and standalone copies match and client routes stay i
   const marketplace = JSON.parse(output['.agents/plugins/marketplace.json']);
   assert.equal(marketplace.plugins[0].source.path, './plugins/yaptake');
   for (const client of ['claude', 'cursor', 'codex']) assert.equal(JSON.parse(output[`plugins/yaptake/.${client}-plugin/plugin.json`]).skills, './skills/');
-  assert.deepEqual(JSON.parse(output['plugins/yaptake/mcp.json']).mcpServers.yaptake, { type: 'stdio', command: 'yaptake', args: ['mcp'] });
+  assert.deepEqual(JSON.parse(output['plugins/yaptake/mcp.json']).mcpServers.yaptake, { type: 'stdio', command: 'vaporcut', args: ['mcp'] });
   const next = bundle('yaptake', 2); const updated = await reconcile({ portfolio, state: first.state, bundles: first.bundles, selected: ['yaptake'], ...server(next) });
   assert.equal(JSON.parse(render(updated.state, updated.bundles, portfolio)['plugins/yaptake/plugin.json']).version, '0.1.1');
   const noMcp = bundle('textmock'); delete noMcp.manifest.mcp; assert.doesNotThrow(() => validateBundle(noMcp, 'textmock'));
@@ -382,10 +382,13 @@ test('the Mac app moves once while command, guide, installer and signed archive 
     assert.doesNotThrow(() => validateBundle(b, 'yaptake'));
     const { release, feed } = app(b);
     const original = release.release.url;
-    if (site === next) assert.throws(() => verifyApp(b, release, feed), /origins differ/);
+    const other = original.replace(site, site === next ? prior : next);
+    release.release.url = other;
+    assert.throws(() => verifyApp(b, release, feed.replace(original, other)), /origins differ/);
     const url = `${site}/downloads/${release.release.sha256}/${name}-${runtime.version}.zip`;
-    release.release.url = url;
-    assert.doesNotThrow(() => verifyApp(b, release, feed.replace(original, url)));
+    assert.equal(original, url);
+    release.release.url = original;
+    assert.doesNotThrow(() => verifyApp(b, release, feed));
     for (const bad of [url.replace(name, 'WrongApp'), url.replace(runtime.version, '0.0.1'), url.replace(site, next + '.example.com')]) {
       release.release.url = bad;
       assert.throws(() => verifyApp(b, release, feed.replace(original, bad)));

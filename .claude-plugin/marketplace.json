@@ -13,8 +13,8 @@
     {
       "name": "yaptake",
       "source": "./plugins/yaptake",
-      "description": "Edit video for every feed (9:16, 4:5, 1:1 or 16:9) in a native Mac app with a transcript, captions and timeline. Local tools let coding agents work on the same project.",
-      "version": "0.1.5"
+      "description": "Edit video by changing a transcript on your Mac. Cut a false start, reorder a take and add captions offline. An optional assistant can propose edits for you to review.",
+      "version": "0.1.6"
     }
   ]
 }

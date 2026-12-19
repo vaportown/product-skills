@@ -13,9 +13,9 @@
       "cursor": "review_required"
     },
     "yaptake": {
-      "version": "0.1.5",
-      "contentHash": "e6bfe0b516072d063226a75c1f669d7bf9b0dc380f4af5a5f2f6607975c175ec",
-      "artifactHash": "8ab2b28f9a8b03333f4b792326f630e8a19dfde18155d490c8eea3115917d6a1",
+      "version": "0.1.6",
+      "contentHash": "d5b99008168e039b6ca2d98d68856e5d0f0d70e9c7aab711321eb389f42b21cb",
+      "artifactHash": "2cae139a35f16ae8ab2675d73e73a30ba20af22562efaeb1bf8358e6130eac47",
       "github": "release_required",
       "skillsSh": "listing_verification_required",
       "skillsShFirstVerifiedAt": "2026-11-14T23:54:16.409Z",

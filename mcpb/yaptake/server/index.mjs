@@ -76,10 +76,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const interrupt = () => { child.kill('SIGINT'); };
     const terminate = () => { child.kill('SIGTERM'); };
     process.on('SIGINT', interrupt); process.on('SIGTERM', terminate);
-    child.once('error', () => { process.stderr.write(`Yaptake MCP did not start. ${SETUP}\n`); process.exitCode = 1; });
+    child.once('error', () => { process.stderr.write(`VaporCut MCP did not start. ${SETUP}\n`); process.exitCode = 1; });
     child.once('close', (code, signal) => { process.off('SIGINT', interrupt); process.off('SIGTERM', terminate); process.exitCode = Number.isInteger(code) && code >= 0 ? code : signal === 'SIGINT' ? 130 : 1; });
   } catch (error) {
-    process.stderr.write((error instanceof LaunchError ? error.message : `Yaptake MCP did not start. ${SETUP}`) + '\n');
+    process.stderr.write((error instanceof LaunchError ? error.message : `VaporCut MCP did not start. ${SETUP}`) + '\n');
     process.exitCode = 1;
   }
 }

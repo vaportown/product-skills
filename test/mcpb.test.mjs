@@ -10,7 +10,7 @@ import { bundlePublication, observeMcpRegistry } from '../scripts/mcp-registry.m
 import { namespacePreflight, publicationReadback, releasedDescriptor, runRegistry, workflowIdentity } from '../scripts/mcp-registry-publish.mjs';
 
 const bundle = async (id) => JSON.parse(await readFile(new URL(`../bundles/${id}.json`, import.meta.url), 'utf8')).manifest;
-const options = { version: '0.1.3', icon: await readFile(new URL('../mcpb/yaptake/assets/icon.png', import.meta.url)), license: 'MIT synthetic license\n', links: { supportUrl: 'https://yaptake.com/support', privacyPolicyUrl: 'https://yaptake.com/privacy' }, author: { name: 'Hraness', url: 'https://hraness.com' }, repository: 'https://github.com/hraness/product-skills' };
+const options = { version: '0.1.3', icon: await readFile(new URL('../mcpb/yaptake/assets/icon.png', import.meta.url)), license: 'MIT synthetic license\n', links: { supportUrl: 'https://vaporcut.com/support', privacyPolicyUrl: 'https://vaporcut.com/privacy' }, author: { name: 'Hraness', url: 'https://hraness.com' }, repository: 'https://github.com/hraness/product-skills' };
 
 test('MCP bundles hold only a launcher with the published manifest fields', async () => {
   const yaptake = await bundle('yaptake'); const files = renderMcpb(yaptake, options);
@@ -19,10 +19,16 @@ test('MCP bundles hold only a launcher with the published manifest fields', asyn
   assert.equal(m.manifest_version, '0.3'); assert.equal(m.name, 'yaptake'); assert.equal(m.version, '0.1.3'); assert.equal(m.description, yaptake.product.description);
   assert.deepEqual(m.server, { type: 'node', entry_point: 'server/index.mjs', mcp_config: { command: 'node', args: ['${__dirname}/server/index.mjs'] } });
   assert.equal(m.icon, 'assets/icon.png'); assert.equal(m.documentation, yaptake.product.agentGuideUrl); assert.equal(m.license, 'MIT');
-  assert(!JSON.stringify(m).match(/npx|npm |curl|https?:\/\/(?!(github\.com\/hraness|hraness\.com|yaptake\.com))/));
+  assert(!JSON.stringify(m).match(/npx|npm |curl|https?:\/\/(?!(github\.com\/hraness|hraness\.com|vaporcut\.com))/));
   assert.deepEqual(digest(zip(files)), digest(zip(renderMcpb(yaptake, options))));
   assert.deepEqual(m.compatibility.platforms, ['darwin']); assert.equal(m.user_config, undefined);
-  assert.deepEqual(yaptakeRequirements(yaptake), { schemaVersion: 1, command: 'yaptake', version: yaptake.runtime.version, build: yaptake.runtime.build, homepage: 'https://yaptake.com' });
+  assert.equal(m.display_name, 'VaporCut');
+  assert.equal(m.homepage, 'https://vaporcut.com');
+  assert.equal(m.documentation, 'https://vaporcut.com/docs/agents');
+  assert.deepEqual(yaptakeRequirements(yaptake), { schemaVersion: 1, command: 'vaporcut', version: yaptake.runtime.version, build: yaptake.runtime.build, homepage: m.homepage });
+  assert.deepEqual(JSON.parse(files['server/requirements.json']), yaptakeRequirements(yaptake));
+  assert.match(files['server/index.mjs'], /VaporCut MCP did not start/);
+  assert.doesNotMatch(files['server/index.mjs'], /Yaptake MCP did not start/);
   for (const id of ['dawn', 'sponge']) assert.throws(() => renderMcpb({ ...yaptake, product: { ...yaptake.product, id } }, options));
   assert.throws(() => renderMcpb({ ...yaptake, mcp: undefined }, options));
   assert.equal(mcpbFile('yaptake', '0.1.3'), 'yaptake-0.1.3.mcpb');

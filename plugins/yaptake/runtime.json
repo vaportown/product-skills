@@ -1,14 +1,14 @@
 {
-  "build": "439",
-  "command": "yaptake",
+  "build": "443",
+  "command": "vaporcut",
   "install": {
     "type": "app",
-    "url": "https://yaptake.com"
+    "url": "https://vaporcut.com"
   },
   "platform": {
     "architecture": "arm64",
     "minimumVersion": "26.0",
     "os": "macos"
   },
-  "version": "0.1.10"
+  "version": "0.2.0"
 }
