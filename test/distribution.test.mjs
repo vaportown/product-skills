@@ -22,7 +22,10 @@ function bundle(id = 'yaptake', revision = 1) {
   return { schemaVersion: 1, manifest: { schemaVersion: 1, product: { id, name: p.name, url: p.url, description: p.short, agentGuideUrl: `${p.url}/docs/agents` }, runtime, ...(id === 'yaptake' ? { mcp: { command: runtime.command, args: ['mcp'] } } : {}), license: 'MIT' }, files: { ...extras, [`skills/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: Use ${p.name} for a local product task.\n---\n\nRead the [agent guide](${p.url}/docs/agents). This synthetic fixture is revision ${revision}.\n`, LICENSE: license, 'README.md': `# ${p.name}\n\nThis is a synthetic package fixture for tests. Install the local product from [its site](${p.url}), then read the [agent guide](${p.url}/docs/agents) to choose a project, inspect its current state, complete the requested task and verify its result. The fixture does not claim a published product release.\n` } };
 }
 function app(b = bundle('yaptake')) {
-  const r = b.manifest.runtime; const sha = 'a'.repeat(64); const signature = `${'A'.repeat(86)}==`; const url = `${b.manifest.product.url}/downloads/${sha}/${b.manifest.product.name}-${r.version}.zip`;
+  const r = b.manifest.runtime; const sha = 'a'.repeat(64); const signature = `${'A'.repeat(86)}==`;
+  const origin = b.manifest.product.url;
+  const archive = origin === PRODUCTS.yaptake.url ? 'VaporCut' : 'Yaptake';
+  const url = `${origin}/downloads/${sha}/${archive}-${r.version}.zip`;
   const release = { schemaVersion: 1, release: { version: r.version, architecture: 'arm64', minimumMacOS: '26.0', sha256: sha, url, notarization: { status: 'Accepted', stapleValidated: true, gatekeeperAccepted: true }, sparkle: { length: 12345, edSignature: signature } } };
   const feed = `<rss><channel><item><sparkle:version>${r.build}</sparkle:version><sparkle:shortVersionString>${r.version}</sparkle:shortVersionString><sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion><sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements><enclosure url="${url}" length="12345" sparkle:edSignature="${signature}"/></item></channel></rss>`;
   return { b, release, feed };
@@ -376,7 +379,7 @@ test('the Mac app moves once while command, guide, installer and signed archive 
   for (const [site, command, name] of [[prior, 'yaptake', 'Yaptake'], [next, 'vaporcut', 'VaporCut']]) {
     const b = bundle();
     const { product, runtime, mcp } = b.manifest;
-    Object.assign(product, { name, url: site, agentGuideUrl: `${site}/docs/agents` });
+    Object.assign(product, { name: `${name} Studio`, url: site, agentGuideUrl: `${site}/docs/agents` });
     runtime.install.url = site;
     runtime.command = mcp.command = command;
     assert.doesNotThrow(() => validateBundle(b, 'yaptake'));

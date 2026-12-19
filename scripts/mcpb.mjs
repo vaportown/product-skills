@@ -18,7 +18,7 @@ export function mcpbMembers(id) {
 function yaptakeModule() { return readFileSync(new URL('./yaptake/mcp.mjs', import.meta.url), 'utf8'); }
 export function yaptakeRequirements(manifest) {
   const r = manifest.runtime;
-  if (manifest.product.id !== 'yaptake' || r.install.type !== 'app' || !r.build) throw new Error('The released VaporCut app is required');
+  if (manifest.product.id !== 'yaptake' || r.install.type !== 'app' || !r.build) throw new Error('The released Mac editor is required');
   return { schemaVersion: 1, command: r.command, version: r.version, build: r.build, homepage: manifest.product.url };
 }
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
