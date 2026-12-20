@@ -34,7 +34,10 @@ test('the Textmock directory copy makes the same links as the bundled helper', a
   assert.doesNotMatch(skill + readme, /textmock-link|scripts\/|Mac command|textmock render|Textmock\.app/i);
   assert.match(skill, /`window\.textmock`/);
   assert.match(skill, /`textmock:ready`/);
-  for (const doc of [skill, readme]) assert.ok(doc.includes('https://textmock.com/docs/agents'));
+  for (const doc of [skill, readme]) {
+    const destinations = Array.from(doc.matchAll(/\[Use Textmock from an agent\]\(([^)\s]+)\)/gu), match => match[1]);
+    assert.deepEqual(destinations, ['https://textmock.com/docs/agents']);
+  }
   const [, command, example] = /```sh\n(node -e '.*') <<'JSON'\n(.*)\nJSON\n```/.exec(skill);
   const run = (doc) => execFileSync('sh', ['-c', command], { input: doc, encoding: 'utf8' }).trim();
   const input = { name: 'Mira', messages: [{ from: 'them', text: 'Did you bring the telescope?' }, { from: 'me', text: 'Yes. You bring the clear sky.' }] };
