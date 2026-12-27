@@ -62,6 +62,8 @@ test('manifest identity, exact versions, executable and source paths are closed'
     (b) => { b.files['skills/yaptake/run.sh'] = 'echo secret'; },
     (b) => { b.files['skills/yaptake/SKILL.md'] += '\n/Users/person/private.txt'; },
     (b) => { b.files['README.md'] += '\nhttps://github.com/hraness/yaptake/tree/main'; },
+    (b) => { b.files['README.md'] += '\nhttps://github.com/vaportown/vaporcut/tree/main'; },
+    (b) => { b.files['README.md'] += '\nhttps://github.com/vaportown/yaptake/tree/main'; },
     (b) => { b.files['README.md'] += '\nhttps://github.com/hraness/sponge/tree/main'; },
     (b) => { b.files['README.md'] += '\nhttp://127.0.0.1:1234/token'; },
     (b) => { b.files['README.md'] += '\nhttps://yaptake.com/%40person'; },

@@ -111,7 +111,7 @@ function publicUrl(value, allowedOrigins) {
 }
 function inspectText(value, id, member = null) {
   text(value, MAX_BUNDLE);
-  need(!/(?:\/Users\/|\/home\/|[A-Z]:\\|\b(?:file|ssh|javascript|data):\S|gh[pousr]_[A-Za-z0-9]{20}|sourceCommit|submissionId|PRIVATE KEY|github\.com\/hraness\/(?:yaptake|sponge|dawn|textmock|oh|oh-app|oh-router)(?:[\s/).]|$))/.test(value), 'Private source or credential material is not admitted');
+  need(!/(?:\/Users\/|\/home\/|[A-Z]:\\|\b(?:file|ssh|javascript|data):\S|gh[pousr]_[A-Za-z0-9]{20}|sourceCommit|submissionId|PRIVATE KEY|github\.com\/(?:hraness|vaportown)\/(?:vaporcut|yaptake|sponge|dawn|textmock|oh|oh-app|oh-router)(?:[\s/).]|$))/.test(value), 'Private source or credential material is not admitted');
   for (const match of value.matchAll(/https?:\/\/[^\s<>\)\]`"']+/g)) {
     const url = match[0].replace(/[.,;]$/, '');
     // The selected encoder constructs a link at runtime; it contains no share payload.
