@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PRODUCTS, appendPublications, canonicalUrl, checkLedgerAppendOnly, checkPackageFingerprints, checkRendered, clawhubPublicationId, clawhubPublicationUrl, digest, download, packages, parseUnique, productOrigins, reconcile as reconcileSources, recordGithub, render, renderedPackageFingerprint, validateBundle, validateLedger, validatePortfolio, verifyApp, writeRendered, zip } from '../scripts/distribution.mjs';
+import { PACKAGE_NAMES, earlierNames, packageProduct } from '../scripts/package-names.mjs';
+import { directoryUrl, initialDirectoryObservations, sourceSkillIdentity } from '../scripts/skills-sh-observer.mjs';
 import { withOriginalIcon } from './fixtures/listing-icon.mjs';
 const reconcile = (options) => reconcileSources({ ...options, fetchImpl: withOriginalIcon(options.fetchImpl ?? fetch) });
 
@@ -15,11 +17,11 @@ const portfolio = { ...catalogPortfolio, projects: catalogPortfolio.projects.fil
 const withYiii = (facts) => ({ ...facts, projects: [...structuredClone(facts.projects), { id: 'yiii', name: 'yiii', url: 'https://yiii.io', short: 'Learn languages faster (ZH + EN).', icon: '/products/yiii/icon.png' }] });
 const empty = () => ({ schemaVersion: 1, products: {} });
 const json = (value, options) => new Response(JSON.stringify(value), options);
-function bundle(id = 'yaptake', revision = 1) {
+function bundle(id = 'yaptake', revision = 1, name = PACKAGE_NAMES[id].at(-1)) {
   const p = portfolio.projects.find((p) => p.id === id);
   const runtime = id === 'textmock' ? { command: 'textmock-link', version: '1.0.0', versionScope: 'helper', install: { type: 'web', url: 'https://textmock.com' }, helper: { path: 'scripts/textmock-link.mjs', node: '>=24.0.0' } } : { command: 'vaporcut', version: '0.1.0', build: '8', install: { type: 'app', url: p.url }, platform: { os: 'macos', architecture: 'arm64', minimumVersion: '26.0' } };
   const extras = id === 'textmock' ? { 'scripts/textmock-link.mjs': '// A synthetic encoder fixture, not the product implementation.\nexport const version = \"1.0.0\";\n' } : {};
-  return { schemaVersion: 1, manifest: { schemaVersion: 1, product: { id, name: p.name, url: p.url, description: p.short, agentGuideUrl: `${p.url}/docs/agents` }, runtime, ...(id === 'yaptake' ? { mcp: { command: runtime.command, args: ['mcp'] } } : {}), license: 'MIT' }, files: { ...extras, [`skills/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: Use ${p.name} for a local product task.\n---\n\nRead the [agent guide](${p.url}/docs/agents). This synthetic fixture is revision ${revision}.\n`, LICENSE: license, 'README.md': `# ${p.name}\n\nThis is a synthetic package fixture for tests. Install the local product from [its site](${p.url}), then read the [agent guide](${p.url}/docs/agents) to choose a project, inspect its current state, complete the requested task and verify its result. The fixture does not claim a published product release.\n` } };
+  return { schemaVersion: 1, manifest: { schemaVersion: 1, product: { id: name, name: p.name, url: p.url, description: p.short, agentGuideUrl: `${p.url}/docs/agents` }, runtime, ...(id === 'yaptake' ? { mcp: { command: runtime.command, args: ['mcp'] } } : {}), license: 'MIT' }, files: { ...extras, [`skills/${name}/SKILL.md`]: `---\nname: ${name}\ndescription: Use ${p.name} for a local product task.\n---\n\nRead the [agent guide](${p.url}/docs/agents). This synthetic fixture is revision ${revision}.\n`, LICENSE: license, 'README.md': `# ${p.name}\n\nThis is a synthetic package fixture for tests. Install the local product from [its site](${p.url}), then read the [agent guide](${p.url}/docs/agents) to choose a project, inspect its current state, complete the requested task and verify its result. The fixture does not claim a published product release.\n` } };
 }
 function app(b = bundle('yaptake')) {
   const r = b.manifest.runtime; const sha = 'a'.repeat(64); const signature = `${'A'.repeat(86)}==`;
@@ -35,7 +37,7 @@ function server(b = bundle(), { unpublished = false, mismatched = false } = {}) 
   if (mismatched) release.release.version = '0.0.1';
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
-    if (url.endsWith('/integrations/yaptake.json')) return json(b, { headers: { etag: '"source-1"' } });
+    if (url.endsWith('/integrations/vaporcut.json')) return json(b, { headers: { etag: '"source-1"' } });
     if (url.endsWith('/docs/agents')) return new Response(`<h1>${b.manifest.product.name} agent guide</h1>`);
     if (url.endsWith('/release.json')) return unpublished ? json({}, { status: 404 }) : json(release);
     if (url.endsWith('/appcast.xml')) return unpublished ? new Response('', { status: 404 }) : new Response(feed);
@@ -51,7 +53,7 @@ test('bounded bundle parsing rejects duplicate fields and malformed JSON', () =>
 });
 test('manifest identity, exact versions, executable and source paths are closed', () => {
   assert.doesNotThrow(() => validateBundle(bundle(), 'yaptake'));
-  const prose = bundle(); prose.files['skills/yaptake/SKILL.md'] += '\nApply the same file:\n'; assert.doesNotThrow(() => validateBundle(prose, 'yaptake'));
+  const prose = bundle(); prose.files['skills/vaporcut/SKILL.md'] += '\nApply the same file:\n'; assert.doesNotThrow(() => validateBundle(prose, 'yaptake'));
   for (const mutate of [
     (b) => { b.manifest.product.url = 'https://vaporcut.com.evil.test'; },
     (b) => { b.manifest.product.agentGuideUrl = 'https://vaporcut.com/library/private'; },
@@ -59,8 +61,8 @@ test('manifest identity, exact versions, executable and source paths are closed'
     (b) => { b.manifest.runtime.install.type = 'npm'; },
     (b) => { b.manifest.mcp.args.push('--unsafe'); },
     (b) => { b.files['../secret'] = 'private'; },
-    (b) => { b.files['skills/yaptake/run.sh'] = 'echo secret'; },
-    (b) => { b.files['skills/yaptake/SKILL.md'] += '\n/Users/person/private.txt'; },
+    (b) => { b.files['skills/vaporcut/run.sh'] = 'echo secret'; },
+    (b) => { b.files['skills/vaporcut/SKILL.md'] += '\n/Users/person/private.txt'; },
     (b) => { b.files['README.md'] += '\nhttps://github.com/hraness/yaptake/tree/main'; },
     (b) => { b.files['README.md'] += '\nhttps://github.com/vaportown/vaporcut/tree/main'; },
     (b) => { b.files['README.md'] += '\nhttps://github.com/vaportown/yaptake/tree/main'; },
@@ -157,7 +159,7 @@ test('a legacy catalog acquires its rendered fingerprint once without changing i
 test('renderer and metadata changes advance a cached package once without version or hash self-reference', async () => {
   const first = await reconcile({ portfolio, state: empty(), bundles: {}, selected: ['yaptake'], ...server() });
   const renderer = (state, bundles, facts, ledger) => {
-    const output = render(state, bundles, facts, ledger); const path = 'plugins/yaptake/plugin.json';
+    const output = render(state, bundles, facts, ledger); const path = 'plugins/vaporcut/plugin.json';
     const metadata = JSON.parse(output[path]);
     metadata.extensions['test.fingerprint'] = { renderedMetadata: true, integrationFingerprint: state.products.yaptake.packageFingerprint };
     output[path] = `${JSON.stringify(metadata, null, 2)}\n`; return output;
@@ -167,7 +169,7 @@ test('renderer and metadata changes advance a cached package once without versio
   const updated = await reconcile(options); assert.equal(updated.state.products.yaptake.revision, 2);
   assert.equal(updated.state.products.yaptake.runtimeVersion, first.state.products.yaptake.runtimeVersion);
   assert.notEqual(updated.state.products.yaptake.packageFingerprint, first.state.products.yaptake.packageFingerprint);
-  assert.equal(JSON.parse(renderer(updated.state, updated.bundles, portfolio)['plugins/yaptake/plugin.json']).version, '0.1.1');
+  assert.equal(JSON.parse(renderer(updated.state, updated.bundles, portfolio)['plugins/vaporcut/plugin.json']).version, '0.1.1');
   assert.doesNotThrow(() => checkPackageFingerprints(updated.state, updated.bundles, portfolio, { renderer }));
   const repeated = await reconcile({ ...options, state: updated.state, bundles: updated.bundles }); assert.deepEqual(repeated.state, updated.state);
   const differentDerivedValues = { ...updated.state.products.yaptake, revision: 99, packageFingerprint: 'f'.repeat(64) };
@@ -284,7 +286,7 @@ test('app admission binds version, build, platform, URL, archive hash and Sparkl
 });
 test('an app source ahead of its published build preserves the working plugin', async () => {
   const { b, release, feed } = app(); let next = b;
-  const fetchImpl = async (url) => url.endsWith('/integrations/yaptake.json') ? json(next) : url.endsWith('/docs/agents') ? new Response(`${b.manifest.product.name} agent guide`) : url.endsWith('/release.json') ? json(release) : new Response(feed);
+  const fetchImpl = async (url) => url.endsWith('/integrations/vaporcut.json') ? json(next) : url.endsWith('/docs/agents') ? new Response(`${b.manifest.product.name} agent guide`) : url.endsWith('/release.json') ? json(release) : new Response(feed);
   const first = await reconcile({ portfolio, state: empty(), bundles: {}, selected: ['yaptake'], fetchImpl });
   assert.equal(first.outcomes[0].status, 'updated');
   next = structuredClone(b); next.manifest.runtime.build = '9';
@@ -297,18 +299,18 @@ test('an app source ahead of its published build preserves the working plugin', 
 test('generated root skills and standalone copies match and client routes stay inside each plugin', async () => {
   const first = await reconcile({ portfolio, state: empty(), bundles: {}, selected: ['yaptake'], ...server() });
   const output = render(first.state, first.bundles, portfolio);
-  assert.equal(output['skills/yaptake/SKILL.md'], output['plugins/yaptake/skills/yaptake/SKILL.md']);
-  assert(output['plugins/yaptake/README.md'].startsWith(first.bundles.yaptake.files['README.md'].trimEnd()));
-  assert(output['plugins/yaptake/README.md'].includes('/plugin install yaptake --marketplace hraness/product-skills'));
-  const portable = JSON.parse(output['plugins/yaptake/plugin.json']);
+  assert.equal(output['skills/vaporcut/SKILL.md'], output['plugins/vaporcut/skills/vaporcut/SKILL.md']);
+  assert(output['plugins/vaporcut/README.md'].startsWith(first.bundles.yaptake.files['README.md'].trimEnd()));
+  assert(output['plugins/vaporcut/README.md'].includes('/plugin install vaporcut --marketplace hraness/product-skills'));
+  const portable = JSON.parse(output['plugins/vaporcut/plugin.json']);
   assert.equal(portable.$schema, 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
   assert.equal(portable.extensions['com.openai'].requires_local_executor, true);
   const marketplace = JSON.parse(output['.agents/plugins/marketplace.json']);
-  assert.equal(marketplace.plugins[0].source.path, './plugins/yaptake');
-  for (const client of ['claude', 'cursor', 'codex']) assert.equal(JSON.parse(output[`plugins/yaptake/.${client}-plugin/plugin.json`]).skills, './skills/');
-  assert.deepEqual(JSON.parse(output['plugins/yaptake/mcp.json']).mcpServers.yaptake, { type: 'stdio', command: 'vaporcut', args: ['mcp'] });
+  assert.equal(marketplace.plugins[0].source.path, './plugins/vaporcut');
+  for (const client of ['claude', 'cursor', 'codex']) assert.equal(JSON.parse(output[`plugins/vaporcut/.${client}-plugin/plugin.json`]).skills, './skills/');
+  assert.deepEqual(JSON.parse(output['plugins/vaporcut/mcp.json']).mcpServers.vaporcut, { type: 'stdio', command: 'vaporcut', args: ['mcp'] });
   const next = bundle('yaptake', 2); const updated = await reconcile({ portfolio, state: first.state, bundles: first.bundles, selected: ['yaptake'], ...server(next) });
-  assert.equal(JSON.parse(render(updated.state, updated.bundles, portfolio)['plugins/yaptake/plugin.json']).version, '0.1.1');
+  assert.equal(JSON.parse(render(updated.state, updated.bundles, portfolio)['plugins/vaporcut/plugin.json']).version, '0.1.1');
   const noMcp = bundle('textmock'); delete noMcp.manifest.mcp; assert.doesNotThrow(() => validateBundle(noMcp, 'textmock'));
 });
 test('ZIP artifacts are deterministic, independent of file insertion order and reject escapes', async (t) => {
@@ -318,16 +320,16 @@ test('ZIP artifacts are deterministic, independent of file insertion order and r
   const first = await reconcile({ portfolio, state: empty(), bundles: {}, selected: ['yaptake'], ...server() });
   const output = render(first.state, first.bundles, portfolio);
   const plan = packages(first.state, output);
-  assert.equal(digest(plan.artifacts['yaptake-0.1.0.zip']), plan.products[0].sha256);
-  assert.equal(digest(plan.artifacts['yaptake-0.1.0.mcpb']), plan.products[0].mcpb.sha256); assert.equal(plan.products[0].mcpb.file, 'yaptake-0.1.0.mcpb');
-  assert.equal(plan.artifacts.SHA256SUMS.toString(), `${plan.products[0].sha256}  yaptake-0.1.0.zip\n${plan.products[0].mcpb.sha256}  yaptake-0.1.0.mcpb\n`);
-  assert.ok(plan.artifacts['yaptake-0.1.0.zip'].includes(Buffer.from('.claude-plugin/plugin.json')));
+  assert.equal(digest(plan.artifacts['vaporcut-0.1.0.zip']), plan.products[0].sha256);
+  assert.equal(digest(plan.artifacts['vaporcut-0.1.0.mcpb']), plan.products[0].mcpb.sha256); assert.equal(plan.products[0].mcpb.file, 'vaporcut-0.1.0.mcpb');
+  assert.equal(plan.artifacts.SHA256SUMS.toString(), `${plan.products[0].sha256}  vaporcut-0.1.0.zip\n${plan.products[0].mcpb.sha256}  vaporcut-0.1.0.mcpb\n`);
+  assert.ok(plan.artifacts['vaporcut-0.1.0.zip'].includes(Buffer.from('.claude-plugin/plugin.json')));
   const helper = packages(first.state, output, { toolkitHash: 'a'.repeat(64) });
   assert.notEqual(helper.tag, plan.tag); assert.deepEqual(helper.products, plan.products);
   const root = await mkdtemp(join(tmpdir(), 'rendered-check-')); const outside = await mkdtemp(join(tmpdir(), 'rendered-outside-'));
   t.after(() => rm(root, { recursive: true, force: true })); t.after(() => rm(outside, { recursive: true, force: true }));
   await writeRendered(root, output); await checkRendered(root, output);
-  const unknown = join(root, 'plugins/yaptake/unreviewed.mjs'); await writeFile(unknown, '// Unreviewed fixture.\n');
+  const unknown = join(root, 'plugins/vaporcut/unreviewed.mjs'); await writeFile(unknown, '// Unreviewed fixture.\n');
   await assert.rejects(checkRendered(root, output), /Unexpected package/); await rm(unknown);
   await cp(join(root, 'skills'), join(outside, 'copy'), { recursive: true });
   await rm(join(root, 'skills'), { recursive: true }); await symlink(join(outside, 'copy'), join(root, 'skills'));
@@ -368,7 +370,8 @@ test('Claude manifests carry only the listing links each product site serves', a
   for (const [id, links] of Object.entries(LISTING_LINKS)) {
     assert.ok(links.privacyPolicyUrl, `${id} needs a privacy policy`);
     for (const url of Object.values(links)) assert.equal(new URL(url).origin, PRODUCTS[id].url);
-    const manifest = JSON.parse(await readFile(new URL(`../plugins/${id}/.claude-plugin/plugin.json`, import.meta.url), 'utf8'));
+    const name = JSON.parse(await readFile(new URL(`../bundles/${id}.json`, import.meta.url), 'utf8')).manifest.product.id;
+    const manifest = JSON.parse(await readFile(new URL(`../plugins/${name}/.claude-plugin/plugin.json`, import.meta.url), 'utf8'));
     for (const key of ['privacyPolicyUrl', 'supportUrl', 'termsOfServiceUrl']) assert.equal(manifest[key], links[key]);
   }
 });
@@ -379,7 +382,7 @@ test('the Mac app moves once while command, guide, installer and signed archive 
   assert.deepEqual(productOrigins('yaptake'), [next, prior]);
   assert.equal(canonicalUrl('yaptake', `${prior}/docs/agents#cli`), `${next}/docs/agents#cli`);
   for (const [site, command, name] of [[prior, 'yaptake', 'Yaptake'], [next, 'vaporcut', 'VaporCut']]) {
-    const b = bundle();
+    const b = bundle('yaptake', 1, command);
     const { product, runtime, mcp } = b.manifest;
     Object.assign(product, { name: `${name} Studio`, url: site, agentGuideUrl: `${site}/docs/agents` });
     runtime.install.url = site;
@@ -406,4 +409,86 @@ test('the Mac app moves once while command, guide, installer and signed archive 
     runtime.command = mcp.command;
     assert.throws(() => validateBundle(b, 'yaptake'));
   }
+});
+
+test('each package name belongs to one product and a new name is served only from its current address', () => {
+  const names = Object.values(PACKAGE_NAMES).flat(); assert.equal(new Set(names).size, names.length);
+  assert.deepEqual(Object.keys(PACKAGE_NAMES).sort(), Object.keys(PRODUCTS).sort());
+  assert.equal(packageProduct('vaporcut'), 'yaptake'); assert.equal(packageProduct('yaptake'), 'yaptake');
+  for (const other of ['yapwing', 'dawn', 'sponge', 'constructor', '', undefined]) assert.equal(packageProduct(other), null);
+  assert.deepEqual(earlierNames('vaporcut'), ['yaptake']); assert.deepEqual(earlierNames('yaptake'), []); assert.deepEqual(earlierNames('textmock'), []);
+  // A package admitted before the rename stays valid on either address.
+  for (const url of productOrigins('yaptake')) {
+    const b = bundle('yaptake', 1, 'yaptake'); const command = url === PRODUCTS.yaptake.url ? 'vaporcut' : 'yaptake';
+    Object.assign(b.manifest.product, { url, agentGuideUrl: `${url}/docs/agents` }); b.manifest.runtime.install.url = url; b.manifest.runtime.command = b.manifest.mcp.command = command;
+    assert.doesNotThrow(() => validateBundle(b, 'yaptake'));
+    b.manifest.product.id = 'vaporcut'; b.files['skills/vaporcut/SKILL.md'] = b.files['skills/yaptake/SKILL.md'].replace('name: yaptake', 'name: vaporcut'); delete b.files['skills/yaptake/SKILL.md'];
+    if (command === 'vaporcut') assert.doesNotThrow(() => validateBundle(b, 'yaptake')); else assert.throws(() => validateBundle(b, 'yaptake'), /identity mismatch/);
+  }
+  for (const [id, name] of [['yaptake', 'textmock'], ['textmock', 'vaporcut'], ['yaptake', 'yapwing']]) assert.throws(() => validateBundle(bundle(id, 1, name), id), /identity mismatch/);
+  const mixed = bundle(); mixed.files['skills/yaptake/SKILL.md'] = mixed.files['skills/vaporcut/SKILL.md']; assert.throws(() => validateBundle(mixed, 'yaptake'));
+  const stale = bundle(); stale.files['skills/vaporcut/SKILL.md'] = stale.files['skills/vaporcut/SKILL.md'].replace('name: vaporcut', 'name: yaptake'); assert.throws(() => validateBundle(stale, 'yaptake'), /frontmatter/);
+});
+
+// A catalog admitted before the rename: the same app, with every package path under the earlier name.
+async function beforeRename() {
+  const current = await reconcile({ portfolio, state: empty(), bundles: {}, selected: ['yaptake'], ...server() });
+  const bundles = { yaptake: bundle('yaptake', 1, 'yaptake') }; const state = structuredClone(current.state); const entry = state.products.yaptake;
+  entry.contentHash = digest(canonicalJSON(bundles.yaptake)); entry.etag = '"earlier-source"';
+  entry.packageFingerprint = renderedPackageFingerprint('yaptake', entry, bundles.yaptake, portfolio);
+  return { state, bundles };
+}
+const canonicalJSON = (value) => JSON.stringify(value, (_key, entry) => entry !== null && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => a < b ? -1 : 1)) : entry);
+
+test('a renamed package replaces its earlier folders and keeps its product record and version line', async (t) => {
+  const { state, bundles } = await beforeRename(); const before = render(state, bundles, portfolio);
+  assert.doesNotThrow(() => checkPackageFingerprints(state, bundles, portfolio));
+  assert.equal(before['plugins/yaptake/README.md'].includes('## Move from'), false); assert.equal(Object.hasOwn(JSON.parse(before['.claude-plugin/marketplace.json']), 'renames'), false);
+  const s = server(); const moved = await reconcile({ portfolio, state, bundles, selected: ['yaptake'], ...s });
+  assert.deepEqual(moved.outcomes, [{ id: 'yaptake', status: 'updated' }]);
+  // An ETag saved from the earlier address says nothing about the new one.
+  assert.equal(s.calls[0].url, 'https://vaporcut.com/integrations/vaporcut.json'); assert.equal(Object.hasOwn(s.calls[0].options.headers, 'if-none-match'), false);
+  assert.deepEqual(Object.keys(moved.state.products), ['yaptake']); assert.equal(moved.state.products.yaptake.revision, state.products.yaptake.revision + 1);
+
+  const after = render(moved.state, moved.bundles, portfolio);
+  assert.deepEqual(Object.keys(after).filter((path) => path.includes('yaptake')), []);
+  assert.deepEqual(Object.keys(before).filter((path) => path.includes('yaptake')).map((path) => path.replaceAll('yaptake', 'vaporcut')).sort(), Object.keys(after).filter((path) => path.includes('vaporcut')).sort());
+  const market = JSON.parse(after['.claude-plugin/marketplace.json']);
+  assert.deepEqual(market.renames, { yaptake: 'vaporcut' }); assert.deepEqual(market.plugins.map(({ name, source, version }) => ({ name, source, version })), [{ name: 'vaporcut', source: './plugins/vaporcut', version: '0.1.1' }]);
+  for (const path of ['.agents/plugins/marketplace.json', '.cursor-plugin/marketplace.json']) { const other = JSON.parse(after[path]); assert.equal(other.plugins[0].name, 'vaporcut'); assert.equal(Object.hasOwn(other, 'renames'), false); }
+  for (const command of ['/plugin marketplace update hraness-products', 'codex plugin marketplace upgrade hraness-products', 'codex plugin remove yaptake@hraness-products', 'codex plugin add vaporcut@hraness-products', 'npx skills remove yaptake', 'npx skills add hraness/product-skills --skill vaporcut']) assert(after['plugins/vaporcut/README.md'].includes(command), command);
+  assert.equal(JSON.parse(after['catalog/store-status.json']).products.yaptake.version, '0.1.1');
+  const plan = packages(moved.state, after); assert.deepEqual(plan.products.map(({ id, file, mcpb }) => [id, file, mcpb.file]), [['yaptake', 'vaporcut-0.1.1.zip', 'vaporcut-0.1.1.mcpb']]);
+
+  const root = await mkdtemp(join(tmpdir(), 'renamed-package-')); t.after(() => rm(root, { recursive: true, force: true }));
+  await writeRendered(root, before); await checkRendered(root, before);
+  await writeRendered(root, after, before); await checkRendered(root, after);
+  for (const folder of ['plugins', 'skills', 'directory/claude', 'mcpb']) assert.deepEqual(await readdir(join(root, folder)), ['vaporcut'], folder);
+
+  const again = server(); const settled = await reconcile({ portfolio, state: moved.state, bundles: moved.bundles, selected: ['yaptake'], ...again });
+  assert.equal(settled.changed, false); assert.equal(again.calls[0].options.headers['if-none-match'], '"source-1"');
+});
+test('the skills.sh status follows the page of the current package name', async () => {
+  const { state, bundles } = await beforeRename(); const moved = await reconcile({ portfolio, state, bundles, selected: ['yaptake'], ...server() });
+  const status = (observations, from = moved) => { const row = JSON.parse(render(from.state, from.bundles, portfolio, undefined, { ...initialDirectoryObservations(), observations: [textmock, ...observations] })['catalog/store-status.json']).products.yaptake; return [row.skillsSh, row.skillsShFirstVerifiedAt]; };
+  const textmock = { product: 'textmock', url: directoryUrl('textmock'), firstVerifiedAt: '2026-11-14T00:00:00.000Z', sourceSkillHash: 'a'.repeat(64) };
+  const row = (name, from, firstVerifiedAt) => { const prefix = `skills/${name}/`; const files = Object.fromEntries(Object.entries(render(from.state, from.bundles, portfolio)).filter(([path]) => path.startsWith(prefix)).map(([path, bytes]) => [path.slice(prefix.length), bytes])); return { product: 'yaptake', url: directoryUrl(name), firstVerifiedAt, sourceSkillHash: sourceSkillIdentity(name, files).sourceSkillHash }; };
+  const earlier = row('yaptake', { state, bundles }, '2026-11-14T00:00:00.000Z'); const current = row('vaporcut', moved, '2026-12-01T00:00:00.000Z');
+  assert.deepEqual(status([earlier], { state, bundles }), ['listed', earlier.firstVerifiedAt]);
+  // The page of the earlier name says nothing about the renamed skill.
+  assert.deepEqual(status([earlier]), ['listing_verification_required', null]);
+  assert.deepEqual(status([earlier, current]), ['listed', current.firstVerifiedAt]);
+});
+test('a package keeps its earlier name until the renamed source qualifies, and never goes back', async () => {
+  const { state, bundles } = await beforeRename();
+  const missing = async () => new Response('', { status: 404 }); const unchanged = async () => new Response(null, { status: 304 });
+  const earlier = server(bundles.yaptake); const mismatched = server(bundle(), { mismatched: true });
+  for (const fetchImpl of [missing, unchanged, earlier.fetchImpl, mismatched.fetchImpl]) {
+    const result = await reconcile({ portfolio, state, bundles, selected: ['yaptake'], fetchImpl });
+    assert.equal(result.outcomes[0].status, 'pending'); assert.deepEqual(result.state, state); assert.deepEqual(result.bundles, bundles);
+  }
+  assert.doesNotThrow(() => checkPackageFingerprints(state, bundles, portfolio));
+  const moved = await reconcile({ portfolio, state, bundles, selected: ['yaptake'], ...server() });
+  const back = await reconcile({ portfolio, state: moved.state, bundles: moved.bundles, selected: ['yaptake'], ...server(bundles.yaptake) });
+  assert.equal(back.outcomes[0].status, 'pending'); assert.deepEqual(back.state, moved.state); assert.deepEqual(back.bundles, moved.bundles);
 });

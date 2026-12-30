@@ -10,13 +10,14 @@ import { bundlePublication, observeMcpRegistry } from '../scripts/mcp-registry.m
 import { namespacePreflight, publicationReadback, releasedDescriptor, runRegistry, workflowIdentity } from '../scripts/mcp-registry-publish.mjs';
 
 const bundle = async (id) => JSON.parse(await readFile(new URL(`../bundles/${id}.json`, import.meta.url), 'utf8')).manifest;
-const options = { version: '0.1.3', icon: await readFile(new URL('../mcpb/yaptake/assets/icon.png', import.meta.url)), license: 'MIT synthetic license\n', links: { supportUrl: 'https://vaporcut.com/support', privacyPolicyUrl: 'https://vaporcut.com/privacy' }, author: { name: 'Hraness', url: 'https://hraness.com' }, repository: 'https://github.com/hraness/product-skills' };
+const packageName = (await bundle('yaptake')).product.id;
+const options = { version: '0.1.3', icon: await readFile(new URL(`../mcpb/${packageName}/assets/icon.png`, import.meta.url)), license: 'MIT synthetic license\n', links: { supportUrl: 'https://vaporcut.com/support', privacyPolicyUrl: 'https://vaporcut.com/privacy' }, author: { name: 'Hraness', url: 'https://hraness.com' }, repository: 'https://github.com/hraness/product-skills' };
 
 test('MCP bundles hold only a launcher with the published manifest fields', async () => {
   const yaptake = await bundle('yaptake'); const files = renderMcpb(yaptake, options);
   assert.deepEqual(Object.keys(files).sort(), [...mcpbMembers('yaptake')].sort());
   const m = JSON.parse(files['manifest.json']);
-  assert.equal(m.manifest_version, '0.3'); assert.equal(m.name, 'yaptake'); assert.equal(m.version, '0.1.3'); assert.equal(m.description, yaptake.product.description);
+  assert.equal(m.manifest_version, '0.3'); assert.equal(m.name, packageName); assert.equal(m.version, '0.1.3'); assert.equal(m.description, yaptake.product.description);
   assert.deepEqual(m.server, { type: 'node', entry_point: 'server/index.mjs', mcp_config: { command: 'node', args: ['${__dirname}/server/index.mjs'] } });
   assert.equal(m.icon, 'assets/icon.png'); assert.equal(m.documentation, yaptake.product.agentGuideUrl); assert.equal(m.license, 'MIT');
   assert(!JSON.stringify(m).match(/npx|npm |curl|https?:\/\/(?!(github\.com\/hraness|hraness\.com|vaporcut\.com))/));
@@ -37,8 +38,16 @@ test('MCP bundles hold only a launcher with the published manifest fields', asyn
   for (const id of ['dawn', 'sponge']) assert.throws(() => renderMcpb({ ...yaptake, product: { ...yaptake.product, id } }, options));
   assert.throws(() => renderMcpb({ ...yaptake, mcp: undefined }, options));
   assert.equal(mcpbFile('yaptake', '0.1.3'), 'yaptake-0.1.3.mcpb');
-  assert(mcpbPath('mcpb/yaptake/manifest.json'));
-  for (const path of ['mcpb/yaptake/server/cli.mjs', 'mcpb/dawn/manifest.json', 'mcpb/sponge/manifest.json', 'mcpb/yaptake/../x', 'mcpb/yaptake/extra.js']) assert(!mcpbPath(path), path);
+  for (const name of ['yaptake', 'vaporcut']) assert(mcpbPath(`mcpb/${name}/manifest.json`), name);
+  for (const path of ['mcpb/yaptake/server/cli.mjs', 'mcpb/dawn/manifest.json', 'mcpb/sponge/manifest.json', 'mcpb/yaptake/../x', 'mcpb/yaptake/extra.js', 'mcpb/vaporcut/extra.js', 'mcpb/textmock/manifest.json']) assert(!mcpbPath(path), path);
+});
+test('an MCP bundle under a new name tells people to remove the earlier one', async () => {
+  const manifest = await bundle('yaptake'); const as = (id) => renderMcpb({ ...manifest, product: { ...manifest.product, id } }, options);
+  const earlier = as('yaptake'); const current = as('vaporcut');
+  assert.equal(JSON.parse(current['manifest.json']).name, 'vaporcut'); assert.deepEqual(Object.keys(current), Object.keys(earlier));
+  assert(current['README.md'].includes('This bundle was named `yaptake`.')); assert(!earlier['README.md'].includes('This bundle was named'));
+  // The launcher and the app it accepts do not depend on the package name.
+  for (const path of ['server/index.mjs', 'server/requirements.json']) assert.equal(current[path], earlier[path]);
 });
 
 const requirements = { schemaVersion: 1, command: 'yaptake', version: '0.1.0', build: '231', homepage: 'https://yaptake.com' };

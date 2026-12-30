@@ -11,7 +11,8 @@ const root = new URL('../', import.meta.url);
 const files = async (dir) => { const base = fileURLToPath(new URL(dir, root)); return (await readdir(base, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => relative(base, join(e.parentPath, e.name))); };
 
 test('Claude directory copies ship only file types the directory accepts from any organization', async () => {
-  for (const id of CLAUDE_DIRECTORY_PRODUCTS) {
+  for (const product of CLAUDE_DIRECTORY_PRODUCTS) {
+    const id = JSON.parse(await readFile(new URL(`bundles/${product}.json`, root), 'utf8')).manifest.product.id;
     const listed = await files(`${CLAUDE_DIRECTORY_ROOT}/${id}/`);
     assert.ok(listed.includes('.claude-plugin/plugin.json') && listed.includes(`skills/${id}/SKILL.md`), id);
     for (const path of listed) assert.match(path, /\.(?:md|json|png)$|(?:^|\/)LICENSE$/, `${id}: ${path}`);

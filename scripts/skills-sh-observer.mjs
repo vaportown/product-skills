@@ -3,12 +3,14 @@ import { lstat, readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseUnique } from './distribution.mjs';
+import { PACKAGE_NAMES, packageProduct } from './package-names.mjs';
 
 const archivedIds = ['dawn', 'sponge'];
 const established = ['textmock', 'yaptake'];
 export const DIRECTORY_IDS = Object.freeze([...established]);
-// Preserve the original DAWN and Sponge observations after withdrawing their source skills.
-const recordedIds = [...archivedIds, ...DIRECTORY_IDS];
+// Every page that has been observed, by its skill name. Preserve the original DAWN and Sponge
+// observations after withdrawing their source skills, and a page under an earlier name.
+const recordedNames = [...archivedIds, ...DIRECTORY_IDS.flatMap((id) => PACKAGE_NAMES[id])];
 export const DIRECTORY_FILE = 'catalog/directory-observations.json';
 const origin = 'https://www.skills.sh';
 const scope = 'listing-presence';
@@ -22,21 +24,22 @@ const iso = (value) => typeof value === 'string' && Number.isFinite(Date.parse(v
 const validHash = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const validText = (value) => typeof value === 'string' && value.length > 0 && value.length <= 2048 && value.isWellFormed() && !/[\x00-\x1f\x7f]/.test(value);
 
-export function directoryUrl(id) {
-  need(recordedIds.includes(id), 'Unknown selected skill');
-  return `${origin}/hraness/product-skills/${id}`;
+export function directoryUrl(name) {
+  need(recordedNames.includes(name), 'Unknown selected skill');
+  return `${origin}/hraness/product-skills/${name}`;
 }
 export const initialDirectoryObservations = () => ({ schemaVersion: 1, scope, observations: [] });
 export function validateDirectoryObservations(value, { now = Date.now } = {}) {
   need(exact(value, ['schemaVersion', 'scope', 'observations']) && value.schemaVersion === 1 && value.scope === scope && Array.isArray(value.observations), 'Invalid directory observations');
-  need(value.observations.length <= recordedIds.length, 'Directory observations must contain the selected skills');
+  need(value.observations.length <= recordedNames.length, 'Directory observations must contain the selected skills');
   const seen = new Set();
   for (const row of value.observations) {
-    need(exact(row, ['product', 'url', 'firstVerifiedAt', 'sourceSkillHash']) && recordedIds.includes(row.product) && !seen.has(row.product), 'Invalid directory observation identity');
-    need(row.url === directoryUrl(row.product) && iso(row.firstVerifiedAt) && Date.parse(row.firstVerifiedAt) <= now() && validHash(row.sourceSkillHash), 'Invalid directory address, first verification time or source hash');
-    seen.add(row.product);
+    const name = recordedNames.find((entry) => row?.url === directoryUrl(entry));
+    need(exact(row, ['product', 'url', 'firstVerifiedAt', 'sourceSkillHash']) && name && row.product === (packageProduct(name) ?? name) && !seen.has(name), 'Invalid directory observation identity');
+    need(iso(row.firstVerifiedAt) && Date.parse(row.firstVerifiedAt) <= now() && validHash(row.sourceSkillHash), 'Invalid first verification time or source hash');
+    seen.add(name);
   }
-  if (seen.size) need(established.every((id) => seen.has(id)), 'An earlier directory observation is missing');
+  if (seen.size) need(established.every((id) => PACKAGE_NAMES[id].some((name) => seen.has(name))), 'An earlier directory observation is missing');
   return value;
 }
 async function regular(path, directory) {
@@ -61,7 +64,7 @@ function scalar(raw) {
   else need(!/^[\[\]{|>!&*#`]|\s#|:\s/.test(raw) && !/^(?:null|true|false|~|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)$/i.test(raw), 'Unsupported skill scalar');
   need(validText(value), 'Invalid skill field'); return value;
 }
-function skillFields(source, id) {
+function skillFields(source, name) {
   need(source.startsWith('---\n') && source.indexOf('\n---\n', 4) > 0, 'Missing skill frontmatter');
   const header = source.slice(4, source.indexOf('\n---\n', 4)); need(Buffer.byteLength(header) <= 8192, 'Skill frontmatter exceeds its limit');
   const fields = {}; const seen = new Set(); let current;
@@ -73,10 +76,10 @@ function skillFields(source, id) {
     need(!seen.has(current), 'Duplicate skill identity field'); seen.add(current);
     if (['name', 'description'].includes(current)) { need(match[2], 'Missing skill identity scalar'); fields[current] = scalar(match[2]); }
   }
-  need(fields.name === id && validText(fields.description), 'Skill name or description differs'); return fields;
+  need(fields.name === name && validText(fields.description), 'Skill name or description differs'); return fields;
 }
-export function sourceSkillIdentity(id, files) {
-  need(DIRECTORY_IDS.includes(id) && object(files), 'Missing or inactive skill files');
+export function sourceSkillIdentity(name, files) {
+  need(DIRECTORY_IDS.includes(packageProduct(name)) && object(files), 'Missing or inactive skill files');
   const paths = Object.keys(files).sort(); need(paths.length >= 1 && paths.length <= 16 && paths.includes('SKILL.md'), 'Invalid skill file set');
   let total = 0; const hashes = [];
   for (const path of paths) {
@@ -85,26 +88,29 @@ export function sourceSkillIdentity(id, files) {
     total += bytes.length; need(total <= 65536 && bytes.length > 0, 'Skill source exceeds its limit'); new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     hashes.push({ path, bytes: bytes.length, sha256: hash(bytes) });
   }
-  const fields = skillFields(Buffer.from(files['SKILL.md']).toString('utf8'), id);
-  return { name: id, description: fields.description, sourceSkillHash: hash(JSON.stringify(hashes)) };
+  const fields = skillFields(Buffer.from(files['SKILL.md']).toString('utf8'), name);
+  return { name, description: fields.description, sourceSkillHash: hash(JSON.stringify(hashes)) };
 }
 export async function readDirectorySources(root) {
   for (const path of [root, join(root, 'skills')]) await regular(path, true);
   const sources = {};
   for (const id of DIRECTORY_IDS) {
-    const base = join(root, 'skills', id); const files = {}; let count = 0;
+    // A checkout holds each skill under one name. A rename can leave an empty folder behind.
+    const present = []; for (const name of PACKAGE_NAMES[id]) if (await lstat(join(root, 'skills', name, 'SKILL.md')).catch(() => null)) present.push(name);
+    need(present.length === 1, 'Each product needs its skill under one name'); const [name] = present;
+    const base = join(root, 'skills', name); const files = {}; let count = 0;
     async function walk(path, prefix = '', depth = 0) {
       need(depth <= 4 && ++count <= 32, 'Skill directory exceeds its entry limit'); await regular(path, true);
       for (const entry of await readdir(path, { withFileTypes: true })) {
-        need(!entry.isSymbolicLink(), 'Skill symlink is not admitted'); const name = prefix + entry.name;
-        if (entry.isDirectory()) await walk(join(path, entry.name), name + '/', depth + 1);
+        need(!entry.isSymbolicLink(), 'Skill symlink is not admitted'); const member = prefix + entry.name;
+        if (entry.isDirectory()) await walk(join(path, entry.name), member + '/', depth + 1);
         else {
           const file = join(path, entry.name); const info = await regular(file, false); need(info.size > 0 && info.size <= 65536 && Object.keys(files).length < 16, 'Skill file exceeds its limit');
-          files[name] = await readFile(file);
+          files[member] = await readFile(file);
         }
       }
     }
-    await walk(base); sources[id] = sourceSkillIdentity(id, files);
+    await walk(base); sources[id] = sourceSkillIdentity(name, files);
   }
   return sources;
 }
@@ -188,26 +194,27 @@ export function verifyDirectoryPage(html, source) {
   need(app.name === source.name && app.url === url && app.description === source.description && app.publisher?.['@type'] === 'Organization' && app.publisher.name === 'hraness' && app.publisher.url === `${origin}/hraness`, 'Skill listing identity or description differs');
   return { url, name: source.name, description: source.description, publisher: 'hraness' };
 }
-async function directoryPage(id, fetchImpl) {
-  const url = directoryUrl(id);
+async function directoryPage(name, fetchImpl) {
+  const url = directoryUrl(name);
   const response = await fetchImpl(url, { method: 'GET', redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(20000), headers: { accept: 'text/html' } });
   need(response.status === 200 && !response.redirected && response.url === url && /^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '') && response.body, 'The exact public directory page is unavailable');
   const chunks = []; let bytes = 0;
   for await (const chunk of response.body) { bytes += chunk.length; need(bytes <= maxPageBytes, 'Directory page exceeds its byte limit'); chunks.push(Buffer.from(chunk)); }
   return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
 }
+function inOrder(rows) { return recordedNames.flatMap((name) => rows.filter((row) => row.url === directoryUrl(name))); }
 export async function observeDirectories(previous, sources, { fetchImpl = fetch, now = Date.now } = {}) {
   const startedAt = now();
   validateDirectoryObservations(previous, { now: () => startedAt }); need(exact(sources, DIRECTORY_IDS), 'All selected source skills are required');
-  for (const id of DIRECTORY_IDS) need(sources[id]?.name === id && exact(sources[id], ['name', 'description', 'sourceSkillHash']) && validText(sources[id].description) && validHash(sources[id].sourceSkillHash), 'Invalid expected skill identity');
-  const results = await Promise.allSettled(DIRECTORY_IDS.map(async (id) => verifyDirectoryPage(await directoryPage(id, fetchImpl), sources[id])));
+  for (const id of DIRECTORY_IDS) need(packageProduct(sources[id]?.name) === id && exact(sources[id], ['name', 'description', 'sourceSkillHash']) && validText(sources[id].description) && validHash(sources[id].sourceSkillHash), 'Invalid expected skill identity');
+  const results = await Promise.allSettled(DIRECTORY_IDS.map(async (id) => verifyDirectoryPage(await directoryPage(sources[id].name, fetchImpl), sources[id])));
   const pending = DIRECTORY_IDS.filter((_, index) => results[index].status === 'rejected');
   need(!pending.length, 'Not all selected directory listings verified; prior records must be preserved');
   const verified = DIRECTORY_IDS.filter((id) => !pending.includes(id));
   const completedAt = now(); need(Number.isFinite(startedAt) && Number.isFinite(completedAt) && completedAt >= startedAt, 'Directory check clock moved backward');
   const observedAt = new Date(completedAt).toISOString(); const clock = () => completedAt;
-  const active = verified.map((id) => ({ product: id, url: directoryUrl(id), firstVerifiedAt: previous.observations.find((row) => row.product === id)?.firstVerifiedAt ?? observedAt, sourceSkillHash: sources[id].sourceSkillHash }));
-  const observations = [...previous.observations.filter((row) => archivedIds.includes(row.product)), ...active];
+  const active = verified.map((id) => { const url = directoryUrl(sources[id].name); return { product: id, url, firstVerifiedAt: previous.observations.find((row) => row.url === url)?.firstVerifiedAt ?? observedAt, sourceSkillHash: sources[id].sourceSkillHash }; });
+  const observations = inOrder([...previous.observations.filter((row) => !active.some((entry) => entry.url === row.url)), ...active]);
   const next = validateDirectoryObservations({ schemaVersion: 1, scope, observations }, { now: clock });
   const report = { schemaVersion: 1, scope, checkedAt: observedAt, status: pending.length ? 'pending' : 'verified', remoteFileBytesVerified: false, products: verified };
   if (pending.length) report.pendingProducts = pending;
@@ -216,13 +223,13 @@ export async function observeDirectories(previous, sources, { fetchImpl = fetch,
 export function mergePendingDirectoryObservations(pending, desired, baseline, options = {}) {
   for (const value of [pending, desired, baseline]) validateDirectoryObservations(value, options);
   for (const original of baseline.observations) {
-    for (const value of [pending, desired]) { const row = value.observations.find((entry) => entry.product === original.product); need(row && row.url === original.url && row.firstVerifiedAt === original.firstVerifiedAt && (!archivedIds.includes(row.product) || row.sourceSkillHash === original.sourceSkillHash), 'An existing first directory verification was changed or removed'); }
+    for (const value of [pending, desired]) { const row = value.observations.find((entry) => entry.url === original.url); need(row && row.product === original.product && row.firstVerifiedAt === original.firstVerifiedAt && (!archivedIds.includes(row.product) || row.sourceSkillHash === original.sourceSkillHash), 'An existing first directory verification was changed or removed'); }
   }
   if (!desired.observations.length) { need(!pending.observations.length, 'Pending directory evidence cannot be removed'); return structuredClone(desired); }
-  const observations = recordedIds.flatMap((id) => {
-    const row = desired.observations.find((entry) => entry.product === id);
-    if (!row) return pending.observations.filter((entry) => entry.product === id);
-    const previous = pending.observations.find((entry) => entry.product === row.product);
+  const observations = recordedNames.flatMap((name) => {
+    const url = directoryUrl(name); const row = desired.observations.find((entry) => entry.url === url);
+    const previous = pending.observations.find((entry) => entry.url === url);
+    if (!row) return previous ? [previous] : [];
     return { ...row, firstVerifiedAt: previous && previous.firstVerifiedAt < row.firstVerifiedAt ? previous.firstVerifiedAt : row.firstVerifiedAt };
   });
   return validateDirectoryObservations({ schemaVersion: 1, scope, observations }, options);

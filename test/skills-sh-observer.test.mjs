@@ -192,3 +192,31 @@ test('refresh keeps archived DAWN and Sponge first verifications while fetching 
   assert.deepEqual(result.observations.observations.slice(0, 2), [dawn, sponge]);
   assert(!remote.calls.some((call) => [dawn.url, sponge.url].includes(call.url)));
 });
+
+test('a renamed skill gets its own record and keeps the first date of its earlier page', async () => {
+  const renamed = { ...sources(), yaptake: sourceSkillIdentity('vaporcut', { 'SKILL.md': text('vaporcut') }) }; const previous = records(); const earlier = previous.observations.find((row) => row.product === 'yaptake');
+  const calls = []; const fetchImpl = async (url) => { calls.push(url); const id = DIRECTORY_IDS.find((id) => directoryUrl(renamed[id].name) === url); return response(url, page(renamed[id])); };
+  const result = await observeDirectories(previous, renamed, { fetchImpl, now }); const rows = result.observations.observations;
+  assert.deepEqual(calls.sort(), [directoryUrl('textmock'), directoryUrl('vaporcut')]); assert.deepEqual(result.report.products, DIRECTORY_IDS);
+  assert.deepEqual(rows.map((row) => row.url), ['textmock', 'yaptake', 'vaporcut'].map(directoryUrl)); assert.deepEqual(rows[1], earlier);
+  assert.deepEqual(rows[2], { product: 'yaptake', url: directoryUrl('vaporcut'), firstVerifiedAt: '2026-11-16T00:00:00.000Z', sourceSkillHash: renamed.yaptake.sourceSkillHash });
+  assert.equal((await observeDirectories(result.observations, renamed, { fetchImpl, now })).changed, false);
+
+  // Merging a proposal keeps the order, both pages and their dates.
+  assert.deepEqual(mergePendingDirectoryObservations(previous, result.observations, previous, { now }), result.observations);
+  assert.deepEqual(mergePendingDirectoryObservations(result.observations, previous, previous, { now }), result.observations);
+  const withoutEarlier = { ...result.observations, observations: rows.filter((row) => row !== rows[1]) };
+  assert.throws(() => mergePendingDirectoryObservations(withoutEarlier, withoutEarlier, previous, { now }), /removed/);
+
+  for (const change of [{ product: 'vaporcut' }, { product: 'textmock' }, { url: directoryUrl('yaptake') }]) assert.throws(() => validateDirectoryObservations({ ...result.observations, observations: [rows[0], rows[1], { ...rows[2], ...change }] }, { now }));
+  await assert.rejects(observeDirectories(previous, { ...renamed, yaptake: sources().textmock }, { fetchImpl, now }), /expected skill identity/);
+});
+
+test('a checkout holds each skill under exactly one of its names', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'directory-rename-')); t.after(() => rm(root, { recursive: true, force: true }));
+  const put = async (name) => { await mkdir(join(root, 'skills', name), { recursive: true }); await writeFile(join(root, 'skills', name, 'SKILL.md'), text(name)); };
+  await put('textmock'); await assert.rejects(readDirectorySources(root), /one name/);
+  // A move can leave the earlier folder behind, empty.
+  await mkdir(join(root, 'skills/yaptake')); await put('vaporcut'); assert.equal((await readDirectorySources(root)).yaptake.name, 'vaporcut');
+  await put('yaptake'); await assert.rejects(readDirectorySources(root), /one name/);
+});

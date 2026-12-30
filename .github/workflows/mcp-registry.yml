@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: preflight checks the organization namespace; publish lists the released Yaptake MCP bundle.
+        description: preflight checks the organization namespace; publish lists the released VaporCut MCP bundle.
         required: true
         default: preflight
         type: choice
@@ -47,7 +47,7 @@ jobs:
       - name: Rebuild the checked release plan
         if: github.event_name == 'workflow_run' || inputs.operation == 'publish'
         run: node scripts/distribution.mjs package
-      - name: Publish or verify the Yaptake listing
+      - name: Publish or verify the VaporCut listing
         env:
           GH_TOKEN: ${{ github.token }}
           OPERATION: ${{ github.event_name == 'workflow_run' && 'publish' || inputs.operation }}

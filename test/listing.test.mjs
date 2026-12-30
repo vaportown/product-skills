@@ -32,8 +32,8 @@ test('admitted icon bytes and conditional transport retain exact identity withou
 });
 test('listing asset paths are closed and runtime requirements describe actual separate prerequisites', () => {
   for (const id of ['yaptake', 'textmock']) { assert(listingIconPath(`plugins/${id}/assets/icon.png`)); assert.equal(portfolioIconURL({ id, icon: `/products/${id}/icon.png` }), `https://hraness.com/products/${id}/icon.png`); }
-  assert(listingIconPath('mcpb/yaptake/assets/icon.png'));
-  for (const path of ['plugins/yaptake/assets/private.png', 'plugins/yaptake/assets/../icon.png', 'skills/yaptake/assets/icon.png', 'plugins/sponge/assets/icon.png', 'mcpb/sponge/assets/icon.png', 'plugins/oh/assets/icon.png', 'directory/claude/oh/assets/icon.png', 'plugins/other/assets/icon.png']) assert.equal(listingIconPath(path), false);
+  for (const path of ['plugins/vaporcut', 'directory/claude/vaporcut', 'directory/claude/yaptake', 'mcpb/vaporcut', 'mcpb/yaptake']) assert(listingIconPath(`${path}/assets/icon.png`), path);
+  for (const path of ['plugins/yaptake/assets/private.png', 'plugins/yaptake/assets/../icon.png', 'skills/yaptake/assets/icon.png', 'skills/vaporcut/assets/icon.png', 'mcpb/textmock/assets/icon.png', 'plugins/yapwing/assets/icon.png', 'plugins/sponge/assets/icon.png', 'mcpb/sponge/assets/icon.png', 'plugins/oh/assets/icon.png', 'directory/claude/oh/assets/icon.png', 'plugins/other/assets/icon.png']) assert.equal(listingIconPath(path), false);
   const make = (runtime) => listingInterface({ product: { name: 'A product', description: 'An original product description.', url: 'https://example.test' }, runtime }, { short: 'An original subtitle.' }, true);
   const app = make({ install: { type: 'app' }, platform: { minimumVersion: '26.0' } }); assert(app.longDescription.includes('Apple silicon')); assert.equal(app.logo, './assets/icon.png'); assert.equal(app.composerIcon, app.logo); assert.deepEqual(app.capabilities, []);
   assert(make({ install: { type: 'private-release' }, bun: '>=1.3.14' }).longDescription.includes('Requires access'));
@@ -44,6 +44,12 @@ test('each generated install section names its actual product and marketplace wi
     const text = agentInstallInstructions(id); assert(text.includes(`codex plugin add ${id}@hraness-products`)); assert(text.includes(`/plugin install ${id} --marketplace hraness/product-skills`)); assert(text.includes('team marketplace administrator')); assert(!text.includes('<owner>')); assert(text.includes('separate from public directory approval'));
   }
   for (const id of ['unknown', 'sponge', 'dawn', 'oh']) assert.throws(() => agentInstallInstructions(id));
+});
+test('install instructions explain a rename only under the current package name', () => {
+  for (const name of ['yaptake', 'textmock']) assert(!agentInstallInstructions(name).includes('## Move from'), name);
+  const text = agentInstallInstructions('vaporcut'); assert.equal(text.match(/^## Move from `yaptake`$/gm).length, 1);
+  assert(text.includes('/plugin install vaporcut --marketplace hraness/product-skills')); assert(!text.includes('/plugin install yaptake'));
+  for (const [remove, add] of [['codex plugin marketplace upgrade hraness-products', 'codex plugin remove yaptake@hraness-products'], ['codex plugin remove yaptake@hraness-products', 'codex plugin add vaporcut@hraness-products\n```\n\nIf'], ['npx skills remove yaptake', 'npx skills add hraness/product-skills --skill vaporcut']]) assert(text.indexOf(remove) !== -1 && text.indexOf(remove) < text.indexOf(add), remove);
 });
 
 const { readFile, mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');

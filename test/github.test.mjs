@@ -11,8 +11,14 @@ test('a product update may change every generated package file', () => {
   const tracked = execFileSync('git', ['ls-files', '-z', '--', ...roots], { cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8' }).split('\0').filter(Boolean);
   for (const root of roots) assert.ok(tracked.some((path) => path.startsWith(`${root}/`)), root);
   for (const path of tracked) assert.doesNotThrow(() => validateUpdateFiles('products', [path]), path);
-  for (const path of ['directory/claude/textmock/scripts/textmock-link.mjs', 'directory/claude/textmock/.mcp.json', 'directory/claude/textmock/skills/yaptake/SKILL.md', 'directory/claude/sponge/README.md', 'directory/claude/other/README.md', 'directory/claude/textmock/../README.md', 'directory/other/textmock/README.md', 'mcpb/dawn/manifest.json', 'mcpb/sponge/manifest.json', 'mcpb/yaptake/server/cli.mjs', 'mcpb/yaptake/extra.js', 'adapters/raycast/save-url.sh']) assert.throws(() => validateUpdateFiles('products', [path]), path);
+  for (const path of ['directory/claude/textmock/scripts/textmock-link.mjs', 'directory/claude/textmock/.mcp.json', 'directory/claude/textmock/skills/yaptake/SKILL.md', 'directory/claude/sponge/README.md', 'directory/claude/other/README.md', 'directory/claude/textmock/../README.md', 'directory/other/textmock/README.md', 'mcpb/dawn/manifest.json', 'mcpb/sponge/manifest.json', 'mcpb/yaptake/server/cli.mjs', 'mcpb/yaptake/extra.js', 'mcpb/vaporcut/extra.js', 'directory/claude/vaporcut/skills/yaptake/SKILL.md', 'adapters/raycast/save-url.sh']) assert.throws(() => validateUpdateFiles('products', [path]), path);
   for (const path of ['directory/claude/textmock/README.md', 'mcpb/yaptake/manifest.json']) assert.throws(() => validateUpdateFiles('publications', [path]), path);
+});
+test('a product update may move a package from its earlier name to its current one', () => {
+  const files = (name) => [`skills/${name}/SKILL.md`, `plugins/${name}/plugin.json`, `plugins/${name}/skills/${name}/SKILL.md`, `plugins/${name}/assets/icon.png`, `directory/claude/${name}/skills/${name}/SKILL.md`, `mcpb/${name}/server/index.mjs`];
+  assert.doesNotThrow(() => validateUpdateFiles('products', ['bundles/yaptake.json', ...files('yaptake'), ...files('vaporcut')]));
+  // The source bundle keeps its product id, and a folder never mixes two names.
+  for (const path of ['bundles/vaporcut.json', 'plugins/vaporcut/skills/yaptake/SKILL.md', 'plugins/yaptake/skills/vaporcut/SKILL.md', 'skills/yapwing/SKILL.md']) assert.throws(() => validateUpdateFiles('products', [path]), path);
 });
 test('owned update branches contain only their exact generated files', () => {
   assert.doesNotThrow(() => validateUpdateFiles('products', ['catalog/admitted.json', 'plugins/textmock/skills/textmock/SKILL.md', 'plugins/yaptake/.claude-plugin/plugin.json']));

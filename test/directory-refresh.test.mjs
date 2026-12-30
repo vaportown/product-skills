@@ -23,12 +23,12 @@ const ledger = await read('publication-ledger.json');
 const bundles = Object.fromEntries(await Promise.all(DIRECTORY_IDS.map(async (id) => [id, await read(`bundles/${id}.json`)])));
 function identities(output) {
   return Object.fromEntries(DIRECTORY_IDS.map((id) => {
-    const prefix = `skills/${id}/`;
-    return [id, sourceSkillIdentity(id, Object.fromEntries(Object.entries(output).filter(([path]) => path.startsWith(prefix)).map(([path, bytes]) => [path.slice(prefix.length), bytes])))];
+    const name = bundles[id].manifest.product.id; const prefix = `skills/${name}/`;
+    return [id, sourceSkillIdentity(name, Object.fromEntries(Object.entries(output).filter(([path]) => path.startsWith(prefix)).map(([path, bytes]) => [path.slice(prefix.length), bytes])))];
   }));
 }
 const sources = identities(render(state, bundles, portfolio, ledger));
-const records = () => ({ schemaVersion: 1, scope: 'listing-presence', observations: DIRECTORY_IDS.map((id) => ({ product: id, url: directoryUrl(id), firstVerifiedAt: first, sourceSkillHash: sources[id].sourceSkillHash })) });
+const records = () => ({ schemaVersion: 1, scope: 'listing-presence', observations: DIRECTORY_IDS.map((id) => ({ product: id, url: directoryUrl(sources[id].name), firstVerifiedAt: first, sourceSkillHash: sources[id].sourceSkillHash })) });
 const status = (output) => JSON.parse(output['catalog/store-status.json']).products;
 const report = (value) => ({ schemaVersion: 1, scope: 'listing-presence', status: 'verified', checkedAt, remoteFileBytesVerified: false, products: [...DIRECTORY_IDS], observationsHash: digest(canonical(value)) });
 function page(source) {
@@ -38,7 +38,7 @@ function page(source) {
 function remote(current, failedId) {
   const calls = [];
   return { calls, fetchImpl: async (url, options) => {
-    const id = DIRECTORY_IDS.find((id) => directoryUrl(id) === url); assert(id); calls.push({ url, options });
+    const id = DIRECTORY_IDS.find((id) => directoryUrl(current[id].name) === url); assert(id); calls.push({ url, options });
     const response = new Response(id === failedId ? '<h1>Temporarily unavailable</h1>' : page(current[id]), { headers: { 'content-type': 'text/html; charset=utf-8' } });
     Object.defineProperty(response, 'url', { value: url }); return response;
   } };
