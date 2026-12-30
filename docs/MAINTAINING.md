@@ -1,11 +1,12 @@
 # Maintain product packages
 
 Use Node.js 24. `npm run reconcile` reads the public Hraness product directory and
-the selected products' `/integrations/PRODUCT.json` bundles. It checks changed
-inputs against each product's installation and selected-file requirements.
+the selected products' `/integrations/NAME.json` bundles, where `NAME` is the
+product's [package name](#rename-a-package). It checks changed inputs against each
+product's installation and selected-file requirements.
 Run `npm run check` and review the resulting pull request before merging it.
 
-Yaptake is checked against its admitted release record and Sparkle
+VaporCut is checked against its admitted release record and Sparkle
 appcast, including version, build, platform, archive address, checksum and
 signature consistency. A source that refers to an unpublished runtime waits; the
 previous admitted package is preserved. These checks do not run a native app or
@@ -138,7 +139,7 @@ fails the workflow visibly after other verified updates can be proposed.
 
 The publisher also checks the [official MCP Registry](https://registry.modelcontextprotocol.io/docs)
 daily and after a successful main check. It reads every page for the fixed
-`io.github.hraness/yaptake` server. A new Yaptake listing must name one MCP
+`io.github.hraness/yaptake` server. A new VaporCut listing must name one MCP
 bundle in an immutable release of this repository, with the same file name and
 SHA-256 that the release reports. Earlier Sponge registry records remain in the
 ledger. The observer sends no credentials, downloads no app code and cannot
@@ -159,11 +160,14 @@ observer uses the registry's [public API schema](https://registry.modelcontextpr
 including `include_deleted=true` when checking a version. A successful empty
 result records no publication.
 
-The publisher observes the Yaptake cask in
-[`vaportown/homebrew-tap`](https://github.com/vaportown/homebrew-tap). Each cask
-version and build has a permanent ID. The
-link identifies the commit that first published the package on main. The
-publication time comes from the merged pull request.
+The publisher observes VaporCut's cask in
+[`vaportown/homebrew-tap`](https://github.com/vaportown/homebrew-tap). It reads
+`Casks/yaptake.rb` and archives named `Yaptake-VERSION.zip`. The tap renamed the
+cask to `vaporcut` on 30 December 2026, so teach the observer
+`Casks/vaporcut.rb` and its archive names before you switch **Publish checked
+packages** on again. Each cask version and build has a permanent ID. The link
+identifies the commit that first published the package on main. The publication
+time comes from the merged pull request.
 
 The observer verifies the regular cask and catalog blobs, their archive and
 platform facts, and the selected install and update guards. Each record has one
@@ -205,22 +209,47 @@ are eligible; changing an action's identity or other workflow code stops the
 automatic merge. A behind branch is updated conditionally and waits for its new
 ordinary checks. No workflow approval or branch protection is bypassed.
 
+## Rename a package
+
+A product keeps its ID in the portfolio, `bundles/`, the admitted catalog, the
+publication ledger and the submission records. Its plugin, skill and MCP bundle
+use the package name. `scripts/package-names.mjs` lists each product's package
+names, oldest first. VaporCut has the ID `yaptake` and the package names
+`yaptake` and `vaporcut`.
+
+To rename a package:
+
+1. Add the new name at the end of the product's list.
+2. Have the product's site serve `/integrations/NAME.json` under the new name.
+   Its `manifest.product.id`, skill folder and skill frontmatter all use that name.
+3. Run `npm run reconcile`. It moves the package folders and adds the earlier name
+   to `renames` in the Claude marketplace.
+
+Until the new bundle qualifies, the admitted package keeps its earlier name and
+gets no updates. A bundle with an earlier name is refused.
+
+Claude Code moves an installed plugin after the person updates the marketplace.
+The generated README tells people with other clients how to replace the earlier
+package. GitHub releases, registry listings and skills.sh pages stay under the
+name they were published with. A name in the MCP Registry can't change, so a
+renamed MCP bundle needs a new listing there.
+
 ## MCP bundles
 
-Yaptake also ships as an [MCP bundle](https://github.com/modelcontextprotocol/mcpb)
+VaporCut also ships as an [MCP bundle](https://github.com/modelcontextprotocol/mcpb)
 (`.mcpb`), which Claude Desktop installs in one step. The renderer writes the
-bundle's files under `mcpb/yaptake/`, and the publisher attaches
-`yaptake-VERSION.mcpb` to the integration release beside the ZIP. A bundle
-holds a small launcher and no copy of the product. The Yaptake launcher runs the
-MCP server inside an installed Yaptake app only after it checks the app's bundle
+bundle's files under `mcpb/NAME/`, and the publisher attaches
+`NAME-VERSION.mcpb` to the integration release beside the ZIP. A bundle
+holds a small launcher and no copy of the product. VaporCut's launcher runs the
+MCP server inside an installed VaporCut app only after it checks the app's bundle
 ID, version, build and Developer ID signature. The bundle's version is the
 plugin version, and any change to the bundle's files moves it to a new version.
 
 To check a bundle locally, run `npm run package`, then
-`npx @anthropic-ai/mcpb validate mcpb/PRODUCT/manifest.json` and
-`npx @anthropic-ai/mcpb info dist/PRODUCT-VERSION.mcpb`.
+`npx @anthropic-ai/mcpb validate mcpb/NAME/manifest.json` and
+`npx @anthropic-ai/mcpb info dist/NAME-VERSION.mcpb`.
 
-The `MCP Registry` workflow lists the Yaptake bundle as
+The `MCP Registry` workflow lists VaporCut's `yaptake` bundle as
 `io.github.hraness/yaptake`. It runs after each publisher run on main, and
 maintainers can start it with `preflight` or `publish`. It rebuilds the release
 plan, checks that main and its `Required` result are current, signs in with
@@ -232,7 +261,7 @@ counts as published. No stored secret is used. The ledger record comes from the
 registry observation, not from the publishing workflow.
 
 [Smithery](https://smithery.ai) accepts the same bundle file with
-`smithery mcp publish PRODUCT-VERSION.mcpb -n hraness/PRODUCT`. Publishing
+`smithery mcp publish NAME-VERSION.mcpb -n hraness/NAME`. Publishing
 there needs a signed-in Smithery account and namespace, so the owner runs it.
 
 ## Update shared writing guides

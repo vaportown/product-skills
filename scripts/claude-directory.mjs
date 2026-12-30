@@ -6,34 +6,36 @@
 // MCP configuration, launchers and adapters. The full packages under plugins/
 // stay unchanged for Codex, Cursor and repository installs.
 
+import { packageProduct } from './package-names.mjs';
+
 export const CLAUDE_DIRECTORY_ROOT = 'directory/claude';
 export const CLAUDE_DIRECTORY_PRODUCTS = Object.freeze(['textmock', 'yaptake']);
 const ALLOWED = /\.(?:md|txt|json|ya?ml|png)$|(?:^|\/)LICENSE$/;
 
 /** Every file a product's directory copy may contain, relative to its folder. */
-export function claudeDirectoryMembers(id) {
-  if (!CLAUDE_DIRECTORY_PRODUCTS.includes(id)) throw new Error('Unknown Claude directory product');
-  return ['.claude-plugin/plugin.json', 'LICENSE', 'README.md', 'assets/icon.png', `skills/${id}/SKILL.md`];
+export function claudeDirectoryMembers(name) {
+  if (!CLAUDE_DIRECTORY_PRODUCTS.includes(packageProduct(name))) throw new Error('Unknown Claude directory product');
+  return ['.claude-plugin/plugin.json', 'LICENSE', 'README.md', 'assets/icon.png', `skills/${name}/SKILL.md`];
 }
 
 /** Whether an automated product update may write this repository path. */
 export function claudeDirectoryPath(path) {
   const match = /^directory\/claude\/([a-z]+)\/(.+)$/.exec(path);
-  return Boolean(match) && CLAUDE_DIRECTORY_PRODUCTS.includes(match[1]) && claudeDirectoryMembers(match[1]).includes(match[2]);
+  return Boolean(match) && CLAUDE_DIRECTORY_PRODUCTS.includes(packageProduct(match[1])) && claudeDirectoryMembers(match[1]).includes(match[2]);
 }
 
 /** Files for one product's directory copy, keyed relative to its folder. */
-export function claudeDirectoryFiles(id, files, { manifest, icon = null }) {
-  if (!CLAUDE_DIRECTORY_PRODUCTS.includes(id)) return null;
-  const skill = `skills/${id}/SKILL.md`;
+export function claudeDirectoryFiles(name, files, { manifest, icon = null }) {
+  if (!CLAUDE_DIRECTORY_PRODUCTS.includes(packageProduct(name))) return null;
+  const skill = `skills/${name}/SKILL.md`;
   const out = { '.claude-plugin/plugin.json': manifest, LICENSE: files.LICENSE, 'README.md': files['README.md'], [skill]: files[skill] };
   if (icon) out['assets/icon.png'] = icon;
-  if (id === 'textmock') {
+  if (name === 'textmock') {
     // The bundled link helper is a script, so the copy explains the link format and lets the agent encode it.
     out[skill] = textmockSkill(files[skill]);
     out['README.md'] = TEXTMOCK_README;
   }
-  for (const path of Object.keys(out)) if (!ALLOWED.test(path) || !claudeDirectoryMembers(id).includes(path)) throw new Error(`Claude directory copy refuses ${path}`);
+  for (const path of Object.keys(out)) if (!ALLOWED.test(path) || !claudeDirectoryMembers(name).includes(path)) throw new Error(`Claude directory copy refuses ${path}`);
   return out;
 }
 

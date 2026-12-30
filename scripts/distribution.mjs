@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile, writeFile, mkdir, readdir, lstat, rename, rm } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, lstat, rename, rm, rmdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFile } from 'node:child_process';
@@ -7,8 +7,9 @@ import { promisify } from 'node:util';
 import { agentInstallInstructions, fetchListingIcon, listingIconBytes, listingIconPath, listingInterface, validateListingPNG } from './listing.mjs';
 import { CLAUDE_DIRECTORY_ROOT, claudeDirectoryFiles } from './claude-directory.mjs';
 import { MCPB_PRODUCTS, MCPB_ROOT, mcpbFile, mcpbPath, renderMcpb } from './mcpb.mjs';
+import { PACKAGE_NAMES, earlierNames, packageProduct } from './package-names.mjs';
 import { SUBMISSIONS_INDEX, checkSubmissionHistory, readGovernedSubmissions, readSubmissions, renderSubmissions } from './submissions.mjs';
-import { DIRECTORY_FILE, DIRECTORY_IDS, initialDirectoryObservations, mergePendingDirectoryObservations, observeDirectories, readDirectoryObservations, readDirectorySources, sourceSkillIdentity, validateDirectoryObservations } from './skills-sh-observer.mjs';
+import { DIRECTORY_FILE, DIRECTORY_IDS, directoryUrl, initialDirectoryObservations, mergePendingDirectoryObservations, observeDirectories, readDirectoryObservations, readDirectorySources, sourceSkillIdentity, validateDirectoryObservations } from './skills-sh-observer.mjs';
 
 // Each product's id and origin guard where its links and packages point. Its name, like its
 // line and icon, is the product's own: read it from the portfolio (or the product's bundle),
@@ -18,7 +19,7 @@ export const PRODUCTS = Object.freeze({ yaptake: { url: 'https://vaporcut.com' }
 // but the files older records name there, such as the release record, appcast, archives and
 // integration bundle, answer directly.
 // Records written before the move may still name it, so comparisons of outside records
-// accept it. The product id remains stable when the app and command change.
+// accept it. The product id remains stable when the app, command and package names change.
 export const LEGACY_ORIGINS = Object.freeze({ yaptake: Object.freeze(['https://yaptake.com']) });
 export function productOrigins(id) {
   need(typeof id === 'string' && Object.hasOwn(PRODUCTS, id), 'Unknown product');
@@ -134,7 +135,9 @@ export function validateBundle(input, id) {
   keys(m, ['schemaVersion', 'product', 'runtime', 'license'], ['mcp']); need(m.schemaVersion === 1 && m.license === 'MIT', 'Unsupported manifest or license');
   keys(m.product, ['id', 'name', 'url', 'description', 'agentGuideUrl']);
   // The record may name a legacy origin, but its product, install and guide addresses share one.
-  need(m.product.id === id && productOrigins(id).includes(m.product.url), 'Product identity mismatch'); productName(m.product.name, id);
+  // Only the first package name was ever served there.
+  const name = m.product.id;
+  need(PACKAGE_NAMES[id].includes(name) && (name === PACKAGE_NAMES[id][0] ? productOrigins(id) : [PRODUCTS[id].url]).includes(m.product.url), 'Product identity mismatch'); productName(m.product.name, id);
   text(m.product.description, 300); need(!/[\r\n]/.test(m.product.description), 'Product description must be one line'); inspectText(m.product.description, id);
   const guide = publicUrl(m.product.agentGuideUrl, [m.product.url]); need(guide.pathname.startsWith('/docs/') && !guide.hash, 'A public product agent guide is required');
   const r = m.runtime; keys(r, ['command', 'version', 'install'], ['node', 'bun', 'build', 'platform', 'versionScope', 'helper']);
@@ -148,14 +151,14 @@ export function validateBundle(input, id) {
     need(id === 'textmock' && r.install.url === PRODUCTS.textmock.url && r.versionScope === 'helper' && r.helper.path === TEXTMOCK_HELPER && r.helper.node === '>=24.0.0' && r.node === undefined && r.bun === undefined && r.build === undefined && r.platform === undefined, 'Web helper mismatch');
   } else throw new Error('Unsupported runtime install type');
   if (m.mcp !== undefined) { keys(m.mcp, ['command', 'args']); need(id === 'yaptake' && m.mcp.command === r.command && Array.isArray(m.mcp.args) && m.mcp.args.length === 1 && m.mcp.args[0] === 'mcp', 'MCP command mismatch'); }
-  const skillPath = `skills/${id}/SKILL.md`;
+  const skillPath = `skills/${name}/SKILL.md`;
   keys(bundle.files, [skillPath, 'LICENSE', 'README.md', ...(id === 'textmock' ? [TEXTMOCK_HELPER] : [])]);
   if (id === 'textmock') need(Buffer.byteLength(bundle.files[TEXTMOCK_HELPER]) <= 16384, 'Textmock helper exceeds 16 KiB');
   for (const [member, value] of Object.entries(bundle.files)) inspectText(value, id, member);
   const skill = bundle.files[skillPath]; const readme = bundle.files['README.md'];
   // Bundled text may link the guide on any accepted origin, at the same path.
   const guides = [m.product.agentGuideUrl, ...productOrigins(id).map((origin) => `${origin}${guide.pathname}`)];
-  need(skill.startsWith('---\n') && new RegExp(`(?:^|\\n)name: ${id}\\n`).test(skill) && /\ndescription: [^\n]+(?:\n|$)/.test(skill.split('\n---\n')[0]) && guides.some((url) => skill.includes(url)), 'Skill frontmatter or guide mismatch');
+  need(skill.startsWith('---\n') && new RegExp(`(?:^|\\n)name: ${name}\\n`).test(skill) && /\ndescription: [^\n]+(?:\n|$)/.test(skill.split('\n---\n')[0]) && guides.some((url) => skill.includes(url)), 'Skill frontmatter or guide mismatch');
   need(readme.split(/\s+/).length >= 40 && productOrigins(id).some((origin) => readme.includes(origin)) && guides.some((url) => readme.includes(url)), 'README needs setup and a product guide');
   need(bundle.files.LICENSE.includes('MIT License') && bundle.files.LICENSE.includes('Permission is hereby granted') && bundle.files.LICENSE.includes('THE SOFTWARE IS PROVIDED "AS IS"'), 'MIT text is missing');
   return bundle;
@@ -187,7 +190,7 @@ export function verifyApp(bundle, release, feed) {
   need(release?.schemaVersion === 1 && object(release.release), 'No admitted app release');
   const live = release.release;
   need(live.version === r.version && live.architecture === r.platform.architecture && live.minimumMacOS === r.platform.minimumVersion && /^[a-f0-9]{64}$/.test(live.sha256), 'App release does not match the source bundle');
-  const u = publicUrl(live.url, productOrigins(bundle.manifest.product.id));
+  const u = publicUrl(live.url, productOrigins(packageProduct(bundle.manifest.product.id)));
   need(u.origin === bundle.manifest.product.url, 'App source and release origins differ');
   const label = u.origin === PRODUCTS.yaptake.url ? 'VaporCut' : 'Yaptake';
   const base = `${u.origin}/downloads/${live.sha256}/${label}-${r.version}`;
@@ -201,10 +204,10 @@ export function verifyApp(bundle, release, feed) {
   return { type: 'app', sha256: live.sha256, metadataHash: digest(canonical(release)), feedHash: digest(feed) };
 }
 export async function qualify(bundle, { fetchImpl = fetch } = {}) {
-  const { runtime, product } = bundle.manifest; const origin = productOrigins(product.id)[0];
+  const { runtime, product } = bundle.manifest; const id = packageProduct(product.id); const origin = productOrigins(id)[0];
   // Guide availability is checked only when the source bundle changes. A guide named on a
   // legacy origin is read at the same path on the current one; redirects stay refused.
-  const guide = await download(canonicalUrl(product.id, product.agentGuideUrl), { fetchImpl, limit: 512000 }); need(guide.body.includes(product.name), 'Product guide is unavailable');
+  const guide = await download(canonicalUrl(id, product.agentGuideUrl), { fetchImpl, limit: 512000 }); need(guide.body.includes(product.name), 'Product guide is unavailable');
   if (runtime.install.type === 'web') {
     const helper = await download(`${origin}/integrations/textmock-link.mjs`, { fetchImpl, limit: 16384 });
     need(helper.body === bundle.files[TEXTMOCK_HELPER], 'Public Textmock helper differs from the selected file');
@@ -236,14 +239,16 @@ export async function reconcile({ state, bundles, portfolio, selected, fetchImpl
   const nextState = structuredClone(state); const nextBundles = structuredClone(bundles); const outcomes = [];
   for (const id of selected) {
     try {
-      const previous = state.products[id]; const source = `${PRODUCTS[id].url}/integrations/${id}.json`;
-      const response = await download(source, { fetchImpl, etag: previous?.etag });
+      // Each package name has its own source address, so an ETag saved from an earlier one does not apply.
+      const name = PACKAGE_NAMES[id].at(-1); const renamed = bundles[id]?.manifest.product.id !== name;
+      const previous = state.products[id]; const source = `${PRODUCTS[id].url}/integrations/${name}.json`;
+      const response = await download(source, { fetchImpl, etag: renamed ? undefined : previous?.etag });
       let bundle, candidate;
       if (response.unchanged) {
-        need(previous && bundles[id], '304 without an admitted source');
+        need(previous && !renamed, '304 without an admitted source');
         bundle = validateBundle(bundles[id], id); candidate = { ...previous };
       } else {
-        bundle = validateBundle(response.body, id); const contentHash = digest(canonical(bundle)); const runtime = bundle.manifest.runtime;
+        bundle = validateBundle(response.body, id); need(bundle.manifest.product.id === name, 'The source uses an earlier package name'); const contentHash = digest(canonical(bundle)); const runtime = bundle.manifest.runtime;
         if (previous && (compareVersion(runtime.version, previous.runtimeVersion) < 0 || (runtime.build && BigInt(runtime.build) < BigInt(previous.runtimeBuild ?? '0')))) throw new Error('Runtime rollback refused');
         const qualification = previous?.contentHash === contentHash ? previous.qualification : await qualify(bundle, { fetchImpl });
         candidate = { contentHash, sourceHash: digest(response.body), revision: previous?.revision ?? 1, runtimeVersion: runtime.version, runtimeBuild: runtime.build ?? null, etag: response.etag, qualification };
@@ -263,47 +268,49 @@ function pluginVersion(entry) { return `0.1.${entry.revision - 1}`; }
 export function render(state, bundles, portfolio, ledger = { schemaVersion: 1, publications: [] }, directories = initialDirectoryObservations(), submissions = null) {
   stateCheck(state); validatePortfolio(portfolio); validateLedger(ledger); validateDirectoryObservations(directories); const output = {};
   const ids = Object.keys(state.products).sort(); const names = Object.fromEntries(portfolio.projects.map((p) => [p.id, p.name]));
-  const openai = []; const claude = []; const cursor = [];
+  const openai = []; const claude = []; const cursor = []; const packageNames = {};
   for (const id of ids) {
     const bundle = validateBundle(bundles[id], id); const e = state.products[id]; need(digest(canonical(bundle)) === e.contentHash, 'Admitted source hash mismatch');
-    const m = bundle.manifest; need(m.runtime.version === e.runtimeVersion && (m.runtime.build ?? null) === e.runtimeBuild && m.runtime.install.type === e.qualification.type, 'Admitted runtime identity mismatch'); const version = pluginVersion(e); const base = `plugins/${id}`;
+    const m = bundle.manifest; need(m.runtime.version === e.runtimeVersion && (m.runtime.build ?? null) === e.runtimeBuild && m.runtime.install.type === e.qualification.type, 'Admitted runtime identity mismatch'); const version = pluginVersion(e); const name = m.product.id; const base = `plugins/${name}`; packageNames[id] = name;
     for (const [path, value] of Object.entries(bundle.files)) output[`${base}/${path}`] = value;
-    output[`${base}/README.md`] = bundle.files['README.md'].trimEnd() + '\n\n' + agentInstallInstructions(id);
+    output[`${base}/README.md`] = bundle.files['README.md'].trimEnd() + '\n\n' + agentInstallInstructions(name);
     if (e.listingIcon) output[`${base}/assets/icon.png`] = listingIconBytes(e.listingIcon, id);
-    for (const [path, value] of Object.entries(bundle.files)) if (path.startsWith(`skills/${id}/`)) output[path] = value;
+    for (const [path, value] of Object.entries(bundle.files)) if (path.startsWith(`skills/${name}/`)) output[path] = value;
     if (id === 'textmock') for (const prefix of ['', `${base}/`]) output[`${prefix}skills/textmock/scripts/textmock-link.mjs`] = bundle.files[TEXTMOCK_HELPER];
     // Generated metadata links the product's current origin; the bundled files stay as the product wrote them.
-    const common = { name: id, version, description: m.product.description, author: { name: 'Hraness', url: 'https://hraness.com' }, homepage: canonicalUrl(id, m.product.agentGuideUrl), repository: REPOSITORY, license: 'MIT' };
+    const common = { name, version, description: m.product.description, author: { name: 'Hraness', url: 'https://hraness.com' }, homepage: canonicalUrl(id, m.product.agentGuideUrl), repository: REPOSITORY, license: 'MIT' };
     const oa = { requires_local_executor: true, interface: { ...listingInterface(m, portfolio.projects.find((p) => p.id === id), Boolean(e.listingIcon)), websiteURL: PRODUCTS[id].url } };
     output[`${base}/plugin.json`] = json({ $schema: PLUGIN_SCHEMA, ...common, extensions: { 'com.openai': oa } });
     output[`${base}/.codex-plugin/plugin.json`] = json({ ...common, skills: './skills/', ...oa, ...(m.mcp ? { mcpServers: './.mcp.json' } : {}) });
     output[`${base}/.claude-plugin/plugin.json`] = json({ ...common, displayName: m.product.name, ...LISTING_LINKS[id], skills: './skills/', ...(e.listingIcon ? { icon: './assets/icon.png' } : {}) });
-    const directoryCopy = claudeDirectoryFiles(id, bundle.files, { manifest: output[`${base}/.claude-plugin/plugin.json`], icon: e.listingIcon ? output[`${base}/assets/icon.png`] : null });
-    if (directoryCopy) for (const [path, value] of Object.entries(directoryCopy)) output[`${CLAUDE_DIRECTORY_ROOT}/${id}/${path}`] = value;
+    const directoryCopy = claudeDirectoryFiles(name, bundle.files, { manifest: output[`${base}/.claude-plugin/plugin.json`], icon: e.listingIcon ? output[`${base}/assets/icon.png`] : null });
+    if (directoryCopy) for (const [path, value] of Object.entries(directoryCopy)) output[`${CLAUDE_DIRECTORY_ROOT}/${name}/${path}`] = value;
     output[`${base}/.cursor-plugin/plugin.json`] = json({ ...common, skills: './skills/', ...(e.listingIcon ? { logo: './assets/icon.png' } : {}), ...(m.mcp ? { mcpServers: './.mcp.json' } : {}) });
     if (m.mcp) {
-      const servers = { [id]: { type: 'stdio', command: m.mcp.command, args: m.mcp.args } };
+      const servers = { [name]: { type: 'stdio', command: m.mcp.command, args: m.mcp.args } };
       output[`${base}/mcp.json`] = json({ $schema: MCP_SCHEMA, mcpServers: servers });
       output[`${base}/.mcp.json`] = json({ mcpServers: servers });
-      if (MCPB_PRODUCTS.includes(id)) for (const [path, value] of Object.entries(renderMcpb(m, { version, icon: e.listingIcon ? listingIconBytes(e.listingIcon, id) : null, license: bundle.files.LICENSE, links: LISTING_LINKS[id], author: common.author, repository: REPOSITORY }))) output[`${MCPB_ROOT}/${id}/${path}`] = value;
+      if (MCPB_PRODUCTS.includes(id)) for (const [path, value] of Object.entries(renderMcpb(m, { version, icon: e.listingIcon ? listingIconBytes(e.listingIcon, id) : null, license: bundle.files.LICENSE, links: LISTING_LINKS[id], author: common.author, repository: REPOSITORY }))) output[`${MCPB_ROOT}/${name}/${path}`] = value;
     }
     output[`${base}/runtime.json`] = json(m.runtime);
-    openai.push({ name: id, source: { source: 'local', path: `./${base}` }, policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' }, category: 'Productivity' });
-    claude.push({ name: id, source: `./${base}`, description: common.description, version }); cursor.push({ name: id, source: `./${base}` });
+    openai.push({ name, source: { source: 'local', path: `./${base}` }, policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' }, category: 'Productivity' });
+    claude.push({ name, source: `./${base}`, description: common.description, version }); cursor.push({ name, source: `./${base}` });
   }
   output['.agents/plugins/marketplace.json'] = json({ name: 'hraness-products', interface: { displayName: 'Hraness products' }, plugins: openai });
-  output['.claude-plugin/marketplace.json'] = json({ name: 'hraness-products', owner: { name: 'Hraness' }, plugins: claude });
+  // Claude Code moves an installed plugin from an earlier name to its current one.
+  const renames = Object.fromEntries(Object.values(packageNames).flatMap((name) => earlierNames(name).map((earlier) => [earlier, name])));
+  output['.claude-plugin/marketplace.json'] = json({ name: 'hraness-products', owner: { name: 'Hraness' }, plugins: claude, ...(Object.keys(renames).length ? { renames } : {}) });
   output['.cursor-plugin/marketplace.json'] = json({ name: 'hraness-products', owner: { name: 'Hraness' }, plugins: cursor });
   output['catalog/store-status.json'] = json({ schemaVersion: 1, products: Object.fromEntries(ids.map((id) => {
-    const version = pluginVersion(state.products[id]); const prefix = `plugins/${id}/`;
+    const version = pluginVersion(state.products[id]); const name = packageNames[id]; const prefix = `plugins/${name}/`;
     const artifactHash = digest(zip(Object.fromEntries(Object.entries(output).filter(([p]) => p.startsWith(prefix)).map(([p, value]) => [p.slice(prefix.length), value]))));
     const published = (channel) => ledger.publications.some((p) => p.product === id && p.channel === channel && p.version === version && p.contentHash === artifactHash);
-    const skillPrefix = `skills/${id}/`; const skillFiles = Object.fromEntries(Object.entries(output).filter(([path]) => path.startsWith(skillPrefix)).map(([path, bytes]) => [path.slice(skillPrefix.length), bytes]));
-    const source = DIRECTORY_IDS.includes(id) ? sourceSkillIdentity(id, skillFiles) : null; const observation = source ? directories.observations.find((row) => row.product === id) : null;
+    const skillPrefix = `skills/${name}/`; const skillFiles = Object.fromEntries(Object.entries(output).filter(([path]) => path.startsWith(skillPrefix)).map(([path, bytes]) => [path.slice(skillPrefix.length), bytes]));
+    const source = DIRECTORY_IDS.includes(id) ? sourceSkillIdentity(name, skillFiles) : null; const observation = source ? directories.observations.find((row) => row.url === directoryUrl(name)) : null;
     return [id, { version, contentHash: state.products[id].contentHash, artifactHash, github: published('github') ? 'published' : 'release_required', skillsSh: source && observation?.sourceSkillHash === source.sourceSkillHash ? 'listed' : 'listing_verification_required', skillsShFirstVerifiedAt: observation?.firstVerifiedAt ?? null, chatgpt: published('chatgpt') ? 'published' : bundles[id].manifest.mcp ? 'eligibility_and_review_required' : 'review_required', claude: published('claude') ? 'published' : 'review_required', cursor: published('cursor') ? 'published' : 'review_required' }];
   })) });
-  output['README.md'] = `# Hraness product skills\n\nSkills for working with [Hraness](https://hraness.com) products from a coding agent. Each package explains its workflow, setup and first task.\n\n${ids.length ? '## Product packages\n\n' + ids.map((id) => `- [${names[id]}](plugins/${id}/README.md): ${portfolio.projects.find((p) => p.id === id).short}`).join('\n') + '\n\nRead the product package for its app, command and access requirements.\n\n```sh\nnpx skills add hraness/product-skills\n```\n\nChoose the product skill during installation, then follow its setup and first task.\n\n' : 'Product packages are being prepared. '}A package available here may still be awaiting directory review or host testing. See [package status](catalog/store-status.json), [skills.sh listing observations](docs/DIRECTORY_OBSERVATIONS.md) and [verified publications](publication-ledger.json).\n\n## Product pages\n\n${portfolio.projects.filter((p) => Object.hasOwn(PRODUCTS, p.id)).map((p) => `- [${p.name}](${PRODUCTS[p.id].url}): ${p.short}`).join('\n')}\n\n## Check a package\n\nUse Node.js 24. Run \`npm run check\` to validate sources, generated copies and package metadata. \`npm run package\` writes deterministic plugin ZIPs and \`SHA256SUMS\` under \`dist/\`. The package license covers these skills and integration files; product applications have their own terms.\n\n[Maintain packages](docs/MAINTAINING.md) · [Prepare a directory submission](docs/DIRECTORY_SUBMISSIONS.md) · [Submission index](docs/SUBMISSIONS.md) · [MIT license](LICENSE)\n`;
-  if (submissions) output[SUBMISSIONS_INDEX] = renderSubmissions(submissions, { ledger, directories, names, stores: JSON.parse(output['catalog/store-status.json']).products });
+  output['README.md'] = `# Hraness product skills\n\nSkills for working with [Hraness](https://hraness.com) products from a coding agent. Each package explains its workflow, setup and first task.\n\n${ids.length ? '## Product packages\n\n' + ids.map((id) => `- [${names[id]}](plugins/${packageNames[id]}/README.md): ${portfolio.projects.find((p) => p.id === id).short}`).join('\n') + '\n\nRead the product package for its app, command and access requirements.\n\n```sh\nnpx skills add hraness/product-skills\n```\n\nChoose the product skill during installation, then follow its setup and first task.\n\n' : 'Product packages are being prepared. '}A package available here may still be awaiting directory review or host testing. See [package status](catalog/store-status.json), [skills.sh listing observations](docs/DIRECTORY_OBSERVATIONS.md) and [verified publications](publication-ledger.json).\n\n## Product pages\n\n${portfolio.projects.filter((p) => Object.hasOwn(PRODUCTS, p.id)).map((p) => `- [${p.name}](${PRODUCTS[p.id].url}): ${p.short}`).join('\n')}\n\n## Check a package\n\nUse Node.js 24. Run \`npm run check\` to validate sources, generated copies and package metadata. \`npm run package\` writes deterministic plugin ZIPs and \`SHA256SUMS\` under \`dist/\`. The package license covers these skills and integration files; product applications have their own terms.\n\n[Maintain packages](docs/MAINTAINING.md) · [Prepare a directory submission](docs/DIRECTORY_SUBMISSIONS.md) · [Submission index](docs/SUBMISSIONS.md) · [MIT license](LICENSE)\n`;
+  if (submissions) output[SUBMISSIONS_INDEX] = renderSubmissions(submissions, { ledger, directories, names, packageNames, stores: JSON.parse(output['catalog/store-status.json']).products });
   return output;
 }
 export function renderedPackageFingerprint(id, entry, bundle, portfolio, { renderer = render, archive = zip } = {}) {
@@ -313,11 +320,10 @@ export function renderedPackageFingerprint(id, entry, bundle, portfolio, { rende
   const normalized = { ...entry, revision: 1, packageFingerprint: '0'.repeat(64) };
   delete normalized.integrationFormat; delete normalized.presentationHash;
   const output = renderer({ schemaVersion: 1, products: { [id]: normalized } }, { [id]: bundle }, portfolio);
-  const prefix = `plugins/${id}/`;
-  const files = Object.fromEntries(Object.entries(output).filter(([path]) => path.startsWith(prefix)).map(([path, value]) => [path.slice(prefix.length), value]));
+  const name = bundle.manifest.product.id; const files = prefixed(output, `plugins/${name}/`);
   need(Object.keys(files).length > 0, 'Rendered package has no files');
   // A product with an MCP bundle also binds that bundle's bytes to its version.
-  const bundled = prefixed(output, `${MCPB_ROOT}/${id}/`);
+  const bundled = prefixed(output, `${MCPB_ROOT}/${name}/`);
   return digest(canonical({ source: digest(canonical(bundle)), archive: digest(archive(files)), ...(Object.keys(bundled).length ? { mcpb: digest(archive(bundled)) } : {}) }));
 }
 function prefixed(output, prefix) { return Object.fromEntries(Object.entries(output).filter(([path]) => path.startsWith(prefix)).map(([path, value]) => [path.slice(prefix.length), value])); }
@@ -335,8 +341,14 @@ async function safeTarget(root, path) {
   for (let i = 0; i < parts.length; i++) { target = join(target, parts[i]); try { const info = await lstat(target); need(!info.isSymbolicLink() && (i === parts.length - 1 ? info.isFile() : info.isDirectory()), 'Unsafe output entry'); } catch (e) { if (e.code !== 'ENOENT') throw e; if (i < parts.length - 1) await mkdir(target); } }
   return target;
 }
+// Git tracks no empty folders. Without this, a package that moves to a new name leaves its earlier folder on disk.
+async function removeEmptyFolders(root, folder) {
+  for (; folder !== '.'; folder = dirname(folder)) {
+    try { await rmdir(join(root, folder)); } catch (error) { if (['ENOTEMPTY', 'EEXIST'].includes(error.code)) return; throw error; }
+  }
+}
 export async function writeRendered(root, output, previous = {}) {
-  for (const path of Object.keys(previous)) if (!Object.hasOwn(output, path)) { need(path.startsWith('plugins/') || path.startsWith('skills/') || path.startsWith(`${CLAUDE_DIRECTORY_ROOT}/`) || mcpbPath(path), 'Refusing to remove a non-package file'); await rm(await safeTarget(root, path)); }
+  for (const path of Object.keys(previous)) if (!Object.hasOwn(output, path)) { need(path.startsWith('plugins/') || path.startsWith('skills/') || path.startsWith(`${CLAUDE_DIRECTORY_ROOT}/`) || mcpbPath(path), 'Refusing to remove a non-package file'); await rm(await safeTarget(root, path)); await removeEmptyFolders(root, dirname(path)); }
   for (const [path, value] of Object.entries(output)) { need(typeof value === 'string' || Buffer.isBuffer(value) && listingIconPath(path), 'Only selected listing icons may contain binary data'); if (Buffer.isBuffer(value)) validateListingPNG(value); const target = await safeTarget(root, path); const temp = `${target}.new-${process.pid}`; await writeFile(temp, value, { flag: 'wx', mode: 0o644 }); await rename(temp, target); }
 }
 function crc32(buffer) { let crc = 0xffffffff; for (const value of buffer) { crc ^= value; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1)); } return (crc ^ 0xffffffff) >>> 0; }
@@ -358,11 +370,11 @@ export function packages(state, output, { toolkitHash = null } = {}) {
   need(toolkitHash === null || /^[a-f0-9]{64}$/.test(toolkitHash), 'Invalid toolkit source hash');
   const artifacts = {}; const products = [];
   for (const [id, entry] of Object.entries(state.products).sort()) {
-    const prefix = `plugins/${id}/`; const files = Object.fromEntries(Object.entries(output).filter(([p]) => p.startsWith(prefix)).map(([p, value]) => [p.slice(prefix.length), value]));
-    const name = `${id}-${pluginVersion(entry)}.zip`; artifacts[name] = zip(files);
-    const bundled = prefixed(output, `${MCPB_ROOT}/${id}/`); let mcpb;
-    if (Object.keys(bundled).length) { const file = mcpbFile(id, pluginVersion(entry)); artifacts[file] = zip(bundled); mcpb = { file, sha256: digest(artifacts[file]) }; }
-    products.push({ id, version: pluginVersion(entry), file: name, sha256: digest(artifacts[name]), sourceHash: entry.sourceHash, ...(mcpb ? { mcpb } : {}) });
+    const name = PACKAGE_NAMES[id].find((value) => Object.hasOwn(output, `plugins/${value}/plugin.json`)); need(name, 'Rendered package has no files');
+    const archive = `${name}-${pluginVersion(entry)}.zip`; artifacts[archive] = zip(prefixed(output, `plugins/${name}/`));
+    const bundled = prefixed(output, `${MCPB_ROOT}/${name}/`); let mcpb;
+    if (Object.keys(bundled).length) { const file = mcpbFile(name, pluginVersion(entry)); artifacts[file] = zip(bundled); mcpb = { file, sha256: digest(artifacts[file]) }; }
+    products.push({ id, version: pluginVersion(entry), file: archive, sha256: digest(artifacts[archive]), sourceHash: entry.sourceHash, ...(mcpb ? { mcpb } : {}) });
   }
   artifacts['SHA256SUMS'] = Buffer.from(products.flatMap((p) => [`${p.sha256}  ${p.file}\n`, ...(p.mcpb ? [`${p.mcpb.sha256}  ${p.mcpb.file}\n`] : [])]).join(''));
   const tag = `integrations-${digest(canonical({ products, toolkitHash })).slice(0, 16)}`;

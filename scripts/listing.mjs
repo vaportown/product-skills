@@ -1,12 +1,16 @@
 import { createHash } from 'node:crypto';
 import { crc32, inflateSync } from 'node:zlib';
+import { earlierNames, packageProduct } from './package-names.mjs';
 
 export const MAX_ICON_BYTES = 64 * 1024;
 const need = (condition, message) => { if (!condition) throw new Error(message); };
 const productId = (id) => need(/^(?:yaptake|textmock)$/.test(id), 'Unknown listing product');
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const iconName = 'assets/icon.png';
-export function listingIconPath(path) { return /^(?:(?:plugins|directory\/claude)\/(?:yaptake|textmock)|mcpb\/yaptake)\/assets\/icon\.png$/.test(path); }
+export function listingIconPath(path) {
+  const match = /^(plugins|directory\/claude|mcpb)\/([a-z]+)\/assets\/icon\.png$/.exec(path); const id = match && packageProduct(match[2]);
+  return Boolean(id) && (match[1] !== 'mcpb' || id === 'yaptake');
+}
 export function portfolioIconURL(project) {
   productId(project.id); need(project.icon === `/products/${project.id}/icon.png`, 'Unexpected portfolio icon path');
   return new URL(project.icon, 'https://hraness.com/portfolio.json').href;
@@ -73,7 +77,11 @@ function runtimeRequirement(manifest) {
 export function listingInterface(manifest, project, hasIcon) {
   return { displayName: manifest.product.name, shortDescription: project.short, longDescription: `${manifest.product.description}\n\n${runtimeRequirement(manifest)}`, developerName: 'Hraness', category: 'Productivity', capabilities: [], websiteURL: manifest.product.url, ...(hasIcon ? { composerIcon: `./${iconName}`, logo: `./${iconName}` } : {}) };
 }
-export function agentInstallInstructions(id) {
-  productId(id);
-  return `## Add the skill to an agent\n\nSet up the product as described above, then install its integration files.\n\nFor Codex CLI:\n\n\`\`\`sh\ncodex plugin marketplace add https://github.com/hraness/product-skills.git\ncodex plugin add ${id}@hraness-products\n\`\`\`\n\nIn Claude Code:\n\n\`\`\`text\n/plugin install ${id} --marketplace hraness/product-skills\n\`\`\`\n\nA Cursor team marketplace administrator can import\n\`https://github.com/hraness/product-skills\`, then select this product. See\n[Cursor's repository import instructions](https://cursor.com/docs/plugins#add-a-team-marketplace).\nThese repository installs are separate from public directory approval.\n`;
+export function agentInstallInstructions(name) {
+  need(packageProduct(name), 'Unknown listing product');
+  return `## Add the skill to an agent\n\nSet up the product as described above, then install its integration files.\n\nFor Codex CLI:\n\n\`\`\`sh\ncodex plugin marketplace add https://github.com/hraness/product-skills.git\ncodex plugin add ${name}@hraness-products\n\`\`\`\n\nIn Claude Code:\n\n\`\`\`text\n/plugin install ${name} --marketplace hraness/product-skills\n\`\`\`\n\nA Cursor team marketplace administrator can import\n\`https://github.com/hraness/product-skills\`, then select this product. See\n[Cursor's repository import instructions](https://cursor.com/docs/plugins#add-a-team-marketplace).\nThese repository installs are separate from public directory approval.\n${earlierNames(name).map((earlier) => moveInstructions(earlier, name)).join('')}`;
+}
+// For people who installed a package before it was renamed.
+function moveInstructions(earlier, name) {
+  return `\n## Move from \`${earlier}\`\n\nThis package was named \`${earlier}\`. In Claude Code, update the marketplace and start\na new session. Claude Code moves the installed plugin to \`${name}\`:\n\n\`\`\`text\n/plugin marketplace update hraness-products\n\`\`\`\n\nIn Codex CLI, refresh the marketplace and replace the plugin:\n\n\`\`\`sh\ncodex plugin marketplace upgrade hraness-products\ncodex plugin remove ${earlier}@hraness-products\ncodex plugin add ${name}@hraness-products\n\`\`\`\n\nIf you added the skill with \`npx skills\`, replace it in the same project:\n\n\`\`\`sh\nnpx skills remove ${earlier}\nnpx skills add hraness/product-skills --skill ${name}\n\`\`\`\n\nAdd \`-g\` to both commands if you installed it for every project. In any other\nclient, remove \`${earlier}\` and install \`${name}\`.\n`;
 }

@@ -1,11 +1,15 @@
 # skills.sh directory records
 
 The [directory observations](../catalog/directory-observations.json) record when
-Dawn, Sponge, Textmock and Yaptake were first verified on skills.sh. They describe
+Dawn, Sponge, Textmock and VaporCut were first verified on skills.sh. They describe
 listing presence. Historical records remain after withdrawal of DAWN’s desktop
 skill on 23 November 2026 and Sponge’s retirement on 5 December 2026. The
-observer checks Textmock and Yaptake. OH, retired on 9 December 2026, never had
+observer checks Textmock and VaporCut. OH, retired on 9 December 2026, never had
 a verified listing.
+
+`product` is the product's ID, and `url` identifies the page. A
+[renamed skill](MAINTAINING.md#rename-a-package) has a page and a first date of its
+own. The row for its earlier page keeps the date it had.
 
 `firstVerifiedAt` is the time of our first complete, successful check of the four
 listings. The initial date comes from the
@@ -60,7 +64,7 @@ observer needs no new credentials and does not call an undocumented API.
 
 `sourceSkillHash` identifies the local public skill folder at the successful
 check. It is the SHA-256 of the UTF-8 JSON encoding of a sorted array of
-`{path, bytes, sha256}` entries. Paths are relative to `skills/<product>/` and
+`{path, bytes, sha256}` entries. Paths are relative to the skill's folder and
 file hashes cover their original bytes. The helper and example participate in
 the hash. Icons, integration ZIP versions and MCP launchers outside the skill
 folder do not.

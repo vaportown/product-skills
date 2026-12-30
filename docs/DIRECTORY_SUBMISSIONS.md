@@ -11,14 +11,12 @@ its manifest contains the current description, integration version and icon.
 Use those files when filling out a directory form. The application version is
 listed separately from the integration version.
 
-| Product | Source path and setup |
-| --- | --- |
-| Yaptake | [`plugins/yaptake`](../plugins/yaptake/README.md) |
-| Textmock | [`plugins/textmock`](../plugins/textmock/README.md) |
+The [package list](../README.md#product-packages) links each product's source path
+and setup.
 
 The MIT license covers the selected skills, helpers and integration files.
 Product applications have their own licenses and access requirements.
-Yaptake requires its Mac app. Textmock includes a local link helper;
+VaporCut requires its Mac app. Textmock includes a local link helper;
 editing and export happen in the product. Installing a plugin does not install
 an application or grant an account.
 
@@ -41,8 +39,9 @@ Check the portable files with the official
 Claude Code installation, check each product before submission:
 
 ```sh
-claude plugin validate --strict --profile directory --json plugins/yaptake
-claude plugin validate --strict --profile directory --json plugins/textmock
+for plugin in plugins/*; do
+  claude plugin validate --strict --profile directory --json "$plugin"
+done
 ```
 
 Schema validation establishes file compatibility. Reviewers may also require a
@@ -59,7 +58,7 @@ business identity. Check the current console for account eligibility before
 starting a submission.
 
 These skills require a local executor. For Textmock, use the [desktop-only flow](https://developers.openai.com/plugins/deploy/desktop-only).
-Yaptake configures a local stdio MCP server. Public local-MCP
+VaporCut configures a local stdio MCP server. Public local-MCP
 submissions currently require an approved partner organization and an allowlist
 arranged through an OpenAI representative. Confirm acceptance of its separately
 installed product runtime; these packages do not bundle applications or
@@ -90,7 +89,9 @@ configuration and launchers.
 Textmock's copy drops the link helper and describes the share-link format, which
 the agent encodes with a one-line command. A submission's
 path can't change later, so withdraw a refused `plugins/<product>` submission and
-submit the copy's path.
+submit the copy's path. After a
+[package is renamed](MAINTAINING.md#rename-a-package), withdraw the submission
+under its earlier path and submit the new one.
 
 Select the product's source path and protected `main` branch. Supply the real
 publisher name, contact email and required compliance answers. The form's data
@@ -209,7 +210,7 @@ host tests.
 
 | Product | Five working cases | Three cases to decline or explain |
 | --- | --- | --- |
-| Yaptake | Inspect a supplied project; cut a filler; shorten a pause; correct a caption; validate and preview an edit. | A stale revision; a different project open in the app; an export allowance or account action that requires the user. |
+| VaporCut | Inspect a supplied project; cut a filler; shorten a pause; correct a caption; validate and preview an edit. | A stale revision; a different project open in the app; an export allowance or account action that requires the user. |
 | Textmock | Make a fictional conversation link; use dark appearance; set a clock; include both speakers; open a link as an editable copy. | An unknown or private-note field; an oversized conversation; importing real Messages without permission. |
 
 Keep actual submission URLs, review decisions and timestamps separate from the

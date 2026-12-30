@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { checkSubmissionHistory, mergePendingSubmissions, observeSubmissions, pullSnapshot, readGovernedSubmissions, readPendingSubmissions, readSubmissions, renderSubmissions, searchCollections, SUBMISSIONS_FILE, validateSubmissions } from '../scripts/submissions.mjs';
 import { packages, render, toolSourceHash } from '../scripts/distribution.mjs';
 import { validateUpdateFiles } from '../scripts/github.mjs';
+import { directoryUrl } from '../scripts/skills-sh-observer.mjs';
 
 const read = async (path) => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'));
 const catalog = await read(SUBMISSIONS_FILE);
@@ -118,14 +119,23 @@ test('the index projects existing provider facts and never changes selected prod
   const after = render(state, bundles, portfolio, ledger, directories, afterCatalog);
   assert.notEqual(before['docs/SUBMISSIONS.md'], after['docs/SUBMISSIONS.md']);
   for (const [name, bytes] of Object.entries(packages(state, before).artifacts)) assert(bytes.equals(packages(state, after).artifacts[name]));
-  const names = Object.fromEntries(portfolio.projects.map((p) => [p.id, p.name]));
-  const page = renderSubmissions(catalog, { ledger, directories, names, stores: JSON.parse(before['catalog/store-status.json']).products });
-  assert.throws(() => renderSubmissions(catalog, { ledger, directories, stores: JSON.parse(before['catalog/store-status.json']).products }), /portfolio name/);
+  const names = Object.fromEntries(portfolio.projects.map((p) => [p.id, p.name])); const packageNames = Object.fromEntries(Object.entries(bundles).map(([id, bundle]) => [id, bundle.manifest.product.id]));
+  const page = renderSubmissions(catalog, { ledger, directories, names, packageNames, stores: JSON.parse(before['catalog/store-status.json']).products });
+  assert.throws(() => renderSubmissions(catalog, { ledger, directories, packageNames, stores: JSON.parse(before['catalog/store-status.json']).products }), /portfolio name/);
   for (const row of ledger.publications) assert(page.includes(row.url));
   for (const row of directories.observations) assert(page.includes(row.firstVerifiedAt.slice(0, 10)));
   assert(page.includes(catalog.submissions[1].url));
   assert.doesNotThrow(() => validateUpdateFiles('submissions', [SUBMISSIONS_FILE, 'docs/SUBMISSIONS.md']));
   for (const path of ['scripts/submissions.mjs', 'publication-ledger.json', '.github/workflows/submissions.yml', 'catalog/submissions.json.bak']) assert.throws(() => validateUpdateFiles('submissions', [path]));
+});
+
+test('the index lists a skill page under an earlier name as history', async () => {
+  const ledger = await read('publication-ledger.json'); const portfolio = await read('catalog/portfolio.json'); const names = Object.fromEntries(portfolio.projects.map((p) => [p.id, p.name]));
+  const row = (name) => ({ product: 'yaptake', url: directoryUrl(name), firstVerifiedAt: '2026-11-15T00:00:00.000Z', sourceSkillHash: 'a'.repeat(64) });
+  const state = (body, name) => body.split('\n').find((line) => line.includes(`(${directoryUrl(name)})`)).split(' | ')[2].replace(/^\[(.*)\]\(.*$/, '$1');
+  const page = (packageName) => renderSubmissions(catalog, { ledger, names, packageNames: { yaptake: packageName }, stores: { yaptake: { skillsSh: 'listed' } }, directories: { observations: [row('yaptake'), row('vaporcut')] } });
+  assert.deepEqual(['yaptake', 'vaporcut'].map((name) => state(page('vaporcut'), name)), ['Historical listing', 'Listed']);
+  assert.deepEqual(['yaptake', 'vaporcut'].map((name) => state(page('yaptake'), name)), ['Listed', 'Historical listing']);
 });
 
 test('provider status in the generated index does not create a new tooling source hash', async (t) => {

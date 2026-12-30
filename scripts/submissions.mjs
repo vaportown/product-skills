@@ -5,6 +5,7 @@ import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseUnique } from './distribution.mjs';
+import { directoryUrl } from './skills-sh-observer.mjs';
 
 export const SUBMISSIONS_FILE = 'catalog/submissions.json';
 export const SUBMISSIONS_INDEX = 'docs/SUBMISSIONS.md';
@@ -162,7 +163,7 @@ export async function recordSubmissions({ root = process.cwd(), ...options } = {
   }
 }
 
-export function renderSubmissions(catalog, { ledger, directories, stores, names }) {
+export function renderSubmissions(catalog, { ledger, directories, stores, names, packageNames }) {
   validateSubmissions(catalog); need(activeSearches.every((id) => typeof names?.[id] === 'string'), 'Each product needs its portfolio name');
   const displayName = (id) => names[id] ?? archivedNames[id] ?? id;
   const label = (row) => row.products.map(displayName).join(', ');
@@ -179,7 +180,9 @@ export function renderSubmissions(catalog, { ledger, directories, stores, names 
     const source = formula ? 'Homebrew formula' : channel[row.channel];
     body += `| ${name} | ${source} | [${row.version}](${row.url}) | Published ${row.publishedAt.slice(0, 10)} |\n`;
   }
-  for (const row of directories.observations) body += `| ${displayName(row.product)} | skills.sh | [${Object.hasOwn(archivedNames, row.product) ? 'Historical listing' : stores[row.product]?.skillsSh === 'listed' ? 'Listed' : 'Earlier listing; verification required'}](${row.url}) | First verified ${row.firstVerifiedAt.slice(0, 10)} |\n`;
+  // A renamed skill has a new page. Its earlier page stays in the records as history.
+  const current = (row) => Object.hasOwn(packageNames, row.product) && row.url === directoryUrl(packageNames[row.product]);
+  for (const row of directories.observations) body += `| ${displayName(row.product)} | skills.sh | [${!current(row) ? 'Historical listing' : stores[row.product]?.skillsSh === 'listed' ? 'Listed' : 'Earlier listing; verification required'}](${row.url}) | First verified ${row.firstVerifiedAt.slice(0, 10)} |\n`;
   body += '\n## Host directories\n\n| Product | OpenAI | Claude | Cursor |\n| --- | --- | --- | --- |\n';
   for (const id of ids) { const row = stores[id]; if (!row) continue; body += `| ${names[id]} | ${hostStatus(row.chatgpt)} | ${hostStatus(row.claude)} | ${hostStatus(row.cursor)} |\n`; }
   body += `\n${ledger.publications.some((row) => ['chatgpt', 'claude', 'cursor'].includes(row.channel)) ? 'Verified host directory publications appear in the table above.' : 'No host directory submission URL has been verified for these packages.'}`;
