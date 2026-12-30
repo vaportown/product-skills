@@ -160,11 +160,14 @@ observer uses the registry's [public API schema](https://registry.modelcontextpr
 including `include_deleted=true` when checking a version. A successful empty
 result records no publication.
 
-The publisher observes VaporCut's `yaptake` cask in
-[`vaportown/homebrew-tap`](https://github.com/vaportown/homebrew-tap). Each cask
-version and build has a permanent ID. The
-link identifies the commit that first published the package on main. The
-publication time comes from the merged pull request.
+The publisher observes VaporCut's cask in
+[`vaportown/homebrew-tap`](https://github.com/vaportown/homebrew-tap). It reads
+`Casks/yaptake.rb` and archives named `Yaptake-VERSION.zip`. The tap renamed the
+cask to `vaporcut` on 30 December 2026, so teach the observer
+`Casks/vaporcut.rb` and its archive names before you switch **Publish checked
+packages** on again. Each cask version and build has a permanent ID. The link
+identifies the commit that first published the package on main. The publication
+time comes from the merged pull request.
 
 The observer verifies the regular cask and catalog blobs, their archive and
 platform facts, and the selected install and update guards. Each record has one
